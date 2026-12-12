@@ -111,4 +111,4 @@ jobs:
 
       - name: Calculated text database tests
         working-directory: apps/${{ env.APP_NAME }}
-        run: vendor/bin/phpunit -c tests/unit/phpunit.xml --filter 'CalculatedTextIntegrationTest|TemplateCalculationServiceTest'
+        run: vendor/bin/phpunit -c tests/unit/phpunit.xml --filter 'CalculatedTextIntegrationTest|TemplateCalculationServiceTest|CalculatedTextPublicAccessTest|CalculatedTextConcurrencyTest'
