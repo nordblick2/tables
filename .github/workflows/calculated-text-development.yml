@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud contributors
+# SPDX-License-Identifier: MIT
+name: Calculated text development checks
+
+on:
+  push:
+    branches:
+      - feature/calculated-text-columns
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  template-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: PHP syntax
+        run: find lib tests/unit -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Standalone template smoke test
+        run: php tests/template-smoke.php
