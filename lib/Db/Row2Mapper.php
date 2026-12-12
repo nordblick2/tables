@@ -954,7 +954,7 @@ class Row2Mapper {
 		do {
 			$rows = $this->findAll($ids, $column->getTableId(), 200, $offset, userId: $userId);
 			foreach ($rows as $row) {
-				$value = $calculator->calculateFromCells($settings['template'], $settings['bindings'], $row->getData() ?? []);
+				$value = $calculator->calculateFromCells($settings['template'], $settings['bindings'], $row->getData() ?? [], $tableColumns);
 				$this->insertOrUpdateCell($row->getId(), $column->getId(), $value);
 			}
 			$offset += count($rows);
