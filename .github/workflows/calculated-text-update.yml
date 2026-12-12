@@ -60,6 +60,7 @@ jobs:
             sleep 3
           done
           curl -fsS http://127.0.0.1:8089/status.php | grep -Eq '"installed"[[:space:]]*:[[:space:]]*true'
+          docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ app:disable firstrunwizard
           docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ config:system:set default_language --value=de_DE
           docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ user:setting "$UPDATE_TEST_USER" core lang de_DE
       - name: Verify upgrade in unchanged browser profile
