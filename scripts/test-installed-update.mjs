@@ -78,6 +78,26 @@ try {
 	assert.equal(before.length, 1)
 	await load()
 	install(UPDATE_TEST_NEW_APP)
+	// CLI and Apache have separate PHP caches. Restart the server after
+	// replacing app code, as in a production deployment. Keep the browser
+	// context, cookies and HTTP cache untouched.
+	docker('restart', UPDATE_TEST_CONTAINER)
+	const statusUrl = new URL('/status.php', base).href
+	let ready = false
+	for (let attempt = 0; attempt < 60; attempt++) {
+		try {
+			const response = await fetch(statusUrl)
+			const status = await response.json()
+			if (response.ok && status.installed && !status.maintenance && !status.needsDbUpgrade) {
+				ready = true
+				break
+			}
+		} catch {
+			// Apache is still starting.
+		}
+		await new Promise(resolve => setTimeout(resolve, 1000))
+	}
+	assert.ok(ready, 'Web server must report a completed upgrade')
 	const after = await load()
 	assert.equal(after.length, 1)
 	assert.notEqual(after[0], before[0], 'App upgrade must change the entrypoint cache key in the same browser')
