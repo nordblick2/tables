@@ -161,4 +161,31 @@ class TemplateCalculationService {
 		return $settings;
 	}
 
+	/**
+	 * Reject a view that exposes a calculated value without all its sources.
+	 * Also reject calculated filters/sorts outside the visible projection.
+	 *
+	 * @param \OCA\Tables\Db\Column[] $columns
+	 * @param int[] $visibleIds
+	 * @param int[] $queryIds
+	 */
+	public function assertProjection(array $columns, array $visibleIds, array $queryIds = []): void {
+		foreach ($columns as $column) {
+			if ($column->getType() !== 'text' || $column->getSubtype() !== 'template') {
+				continue;
+			}
+			$id = $column->getId();
+			if (!in_array($id, $visibleIds, true) && !in_array($id, $queryIds, true)) {
+				continue;
+			}
+			$settings = $column->getCustomSettingsArray();
+			if (!in_array($id, $visibleIds, true)
+				|| !is_string($settings['template'] ?? null)
+				|| !is_array($settings['bindings'] ?? null)
+				|| !$this->canExpose($settings['template'], $settings['bindings'], $visibleIds)) {
+				throw new \OCA\Tables\Errors\PermissionError('Calculated column requires all source columns to be visible.');
+			}
+		}
+	}
+
 }
