@@ -14,7 +14,7 @@ describe('Calculated text columns', () => {
 			cy.createRandomUser().then(user => {
 				cy.ocsRequest({ userId: 'admin', password: 'admin' }, {
 					method: 'PUT',
-					url: Cypress.config('baseUrl').replace(/\\/index.php\\/?$/g, '') + '/ocs/v2.php/cloud/users/' + user.userId,
+					url: new URL('/ocs/v2.php/cloud/users/' + user.userId, Cypress.config('baseUrl')).href,
 					body: { key: 'language', value: language },
 				})
 				cy.login(user)
