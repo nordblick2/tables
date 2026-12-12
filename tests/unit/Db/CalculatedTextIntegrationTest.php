@@ -182,6 +182,11 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$view->setUuid(null);
 		$view->setTableId($this->tableId);
 		$view->setTitle('Rollback view');
+		$view->setDescription('Rollback integration fixture');
+		$view->setEmoji('');
+		$view->setSort('[]');
+		$view->setFilter('[]');
+		$view->setViewSettings('{}');
 		$view->setCreatedBy('user1');
 		$view->setLastEditBy('user1');
 		$view->setCreatedAt(date('Y-m-d H:i:s'));
