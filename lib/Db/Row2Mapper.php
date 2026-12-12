@@ -50,20 +50,13 @@ class Row2Mapper {
 	 * @throws Exception
 	 */
 	public function delete(Row2 $row): Row2 {
-		$this->db->beginTransaction();
-		try {
+		return $this->withTemplateWriteTransaction($row->getTableId(), function () use ($row): Row2 {
 			foreach ($this->columnsHelper->columns as $columnType) {
 				$this->getCellMapperFromType($columnType)->deleteAllForRow($row->getId());
 			}
 			$this->rowSleeveMapper->deleteById($row->getId());
-			$this->db->commit();
-		} catch (Throwable $e) {
-			$this->db->rollBack();
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new Exception(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		}
-
-		return $row;
+			return $row;
+		});
 	}
 
 	/**
