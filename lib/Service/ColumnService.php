@@ -227,6 +227,9 @@ class ColumnService extends SuperService {
 		if (ColumnType::tryFrom($columnDto->getType()) === null) {
 			throw new BadRequestError('Column type ' . $columnDto->getType() . ' does not exist.');
 		}
+		if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+			throw new BadRequestError('Calculated text columns are not enabled yet.');
+		}
 		$this->columnDtoValidator->validate($columnDto, true);
 		$columnTitle = $this->normalizeTitle($columnDto->getTitle(), true);
 		if ($columnTitle === null) {
@@ -374,6 +377,9 @@ class ColumnService extends SuperService {
 			// security
 			if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
 				throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
+			}
+			if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE || $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+				throw new BadRequestError('Calculated text columns are not enabled yet.');
 			}
 			$this->columnDtoValidator->validate($columnDto);
 			$title = $this->normalizeTitle($columnDto->getTitle(), false);
@@ -840,6 +846,9 @@ class ColumnService extends SuperService {
 	 * @throws InternalError
 	 */
 	public function importColumn(Table $table, array $column): int {
+		if (($column['subtype'] ?? null) === Column::SUBTYPE_TEXT_TEMPLATE) {
+			throw new BadRequestError('Calculated text columns are not enabled yet.');
+		}
 		$item = new Column();
 		if (isset($column['uuid'])) {
 			$uuid = (string)$column['uuid'];
