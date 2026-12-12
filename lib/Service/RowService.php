@@ -265,15 +265,20 @@ class RowService extends SuperService {
 
 		$tableId ??= $view->getTableId();
 
-		$data = $data instanceof RowDataInput ? $data : RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId);
-		$data = $this->enhanceWithViewDefaults($view, $data);
-
-		$row2 = new Row2();
-		$row2->setTableId($tableId);
-		$row2->setData($data);
 		try {
-			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($row2): Row2 {
+			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($data, $tableId, $viewId, $view, &$columns): Row2 {
+				if ($viewId) {
+					$this->assertTemplateView($view);
+					$columns = $this->columnMapper->findAll($view->getColumnIds());
+				} else {
+					$columns = $this->columnMapper->findAllByTable($tableId);
+				}
+				$data = $data instanceof RowDataInput ? $data : RowDataInput::fromArray($data);
+				$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId);
+				$data = $this->enhanceWithViewDefaults($view, $data);
+				$row2 = new Row2();
+				$row2->setTableId($tableId);
+				$row2->setData($data);
 				$this->calculateTemplateColumns($row2);
 				return $this->row2Mapper->insert($row2, $this->userId);
 			});
@@ -696,9 +701,15 @@ class RowService extends SuperService {
 			}
 		}
 
-		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, $columns, $viewId): array {
+		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, &$columns, $viewId, $view): array {
 			unset($this->tmpRows[$id]);
 			$item = $this->getRowById($id);
+			if ($viewId) {
+				$this->assertTemplateView($view);
+				$columns = $this->columnMapper->findAll($view->getColumnIds());
+			} else {
+				$columns = $this->columnMapper->findAllByTable($item->getTableId());
+			}
 			$previousData = $item->getData();
 			$data = RowDataInput::fromArray($data);
 			$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
