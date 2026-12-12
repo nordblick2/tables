@@ -50,7 +50,7 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 
 	protected function tearDown(): void {
 		if (isset($this->tableId)) {
-			foreach (['tables_row_cells_text', 'tables_row_sleeves', 'tables_columns', 'tables_tables'] as $table) {
+			foreach (['tables_views', 'tables_row_cells_text', 'tables_row_sleeves', 'tables_columns', 'tables_tables'] as $table) {
 				$qb = $this->connectionAdapter->getQueryBuilder();
 				$field = $table === 'tables_tables' ? 'id' : 'table_id';
 				if ($table === 'tables_row_cells_text') {
@@ -172,5 +172,57 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$this->assertSame(0, (int)$qb->executeQuery()->fetchOne());
 		$this->expectException(\OCP\AppFramework\Db\DoesNotExistException::class);
 		$this->columns->find($this->targetId);
+	}
+	public function testColumnServiceRollsBackWhenViewCleanupFails(): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$user = $this->createMock(UserHelper::class);
+		$tables = new \OCA\Tables\Db\TableMapper($this->connectionAdapter, $user);
+		$views = new \OCA\Tables\Db\ViewMapper($this->connectionAdapter, $user);
+		$view = new \OCA\Tables\Db\View();
+		$view->setUuid(null);
+		$view->setTableId($this->tableId);
+		$view->setTitle('Rollback view');
+		$view->setCreatedBy('user1');
+		$view->setLastEditBy('user1');
+		$view->setCreatedAt(date('Y-m-d H:i:s'));
+		$view->setLastEditAt(date('Y-m-d H:i:s'));
+		$view->setColumns(json_encode([$this->sourceId, $this->targetId], JSON_THROW_ON_ERROR));
+		$view = $views->insert($view);
+		$viewId = $view->getId();
+		$this->mapper->withTemplateWriteTransaction($this->tableId, fn () => $this->backfill());
+
+		$permissions = $this->createMock(\OCA\Tables\Service\PermissionsService::class);
+		$permissions->method('canDeleteColumnsByTableId')->willReturn(true);
+		$rowService = $this->createMock(\OCA\Tables\Service\RowService::class);
+		$rowService->method('withTemplateWriteTransaction')->willReturnCallback(fn ($id, $operation) => $this->mapper->withTemplateWriteTransaction($id, $operation));
+		$rowService->method('deleteColumnDataFromRows')->willReturnCallback(fn ($column) => $this->mapper->deleteDataForColumn($column));
+		$viewService = $this->createMock(\OCA\Tables\Service\ViewService::class);
+		$viewService->expects($this->once())->method('removeColumnFromViewsInTransaction')
+			->willReturnCallback(function () use ($views, $viewId): array {
+				$view = $views->find($viewId);
+				$view->setColumns(json_encode([$this->sourceId], JSON_THROW_ON_ERROR));
+				$views->update($view);
+				throw new \RuntimeException('view cleanup failed');
+			});
+		$viewService->expects($this->never())->method('notifyColumnRemovalFromViews');
+		$activity = $this->createMock(\OCA\Tables\Activity\ActivityManager::class);
+		$activity->expects($this->never())->method('triggerEvent');
+		$service = new \OCA\Tables\Service\ColumnService(
+			$permissions, $logger, 'user1', $this->columns, $tables, $viewService, $rowService,
+			$activity, $this->createMock(\OCA\Tables\Notification\NotificationHelper::class),
+			$this->createMock(\OCP\IL10N::class), $user,
+			$this->createMock(\OCA\Tables\Validation\ColumnDtoValidator::class),
+			$this->createMock(\OCA\Tables\Service\Support\AuditLogServiceInterface::class),
+		);
+		try {
+			$service->delete($this->targetId, false, 'user1');
+			$this->fail('Expected view cleanup failure');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('view cleanup failed', $e->getMessage());
+		}
+		$this->assertSame('template', $this->columns->find($this->targetId)->getSubtype());
+		$this->assertSame(['Anna!', 'Berta!'], $this->results());
+		$freshViews = new \OCA\Tables\Db\ViewMapper($this->connectionAdapter, $user);
+		$this->assertSame([$this->sourceId, $this->targetId], $freshViews->find($viewId)->getColumnIds());
 	}
 }
