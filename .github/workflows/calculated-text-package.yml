@@ -36,7 +36,7 @@ jobs:
           npm run build
       - name: Assemble unsigned test package
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p "$RUNNER_TEMP/package/tables" "$RUNNER_TEMP/dist"
           for entry in appinfo lib vendor js css img l10n templates COPYING LICENSES AUTHORS.md README.md CHANGELOG.md openapi.json; do
             cp -a "$entry" "$RUNNER_TEMP/package/tables/"
@@ -44,7 +44,7 @@ jobs:
           cd "$RUNNER_TEMP/package/tables"
           test -s vendor/autoload.php
           test -d lib/Vendor
-          test -n "$(find js -type f -name '*.js' -print -quit)"
+          test -s js/tables-main.mjs
           php -r 'require "vendor/autoload.php"; if (!class_exists("OCA\\Tables\\Vendor\\Symfony\\Component\\Uid\\Uuid")) exit(1);'
           cat > TESTVERSION-DE.md <<'DOC'
           # Nextcloud Tables – berechnete Textspalten
