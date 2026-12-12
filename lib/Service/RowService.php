@@ -263,11 +263,18 @@ class RowService extends SuperService {
 			throw new InternalError('Cannot create row without table or view in context');
 		}
 
+		if ($view !== null && $tableId !== null && $tableId !== $view->getTableId()) {
+			throw new PermissionError('View does not belong to the requested table.');
+		}
 		$tableId ??= $view->getTableId();
 
 		try {
-			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($data, $tableId, $viewId, $view, &$columns): Row2 {
+			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($data, $tableId, $viewId, &$view, &$columns): Row2 {
 				if ($viewId) {
+					$view = $this->viewMapper->find($viewId);
+					if ($view->getTableId() !== $tableId || !$this->permissionsService->canCreateRows($view, 'view', $this->userId)) {
+						throw new PermissionError('Create row in view is not allowed.');
+					}
 					$this->assertTemplateView($view);
 					$columns = $this->columnMapper->findAll($view->getColumnIds());
 				} else {
@@ -636,6 +643,7 @@ class RowService extends SuperService {
 			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
+		$view = null;
 		if ($viewId) {
 			// security
 			if (!$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)) {
@@ -701,11 +709,20 @@ class RowService extends SuperService {
 			}
 		}
 
-		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, &$columns, $viewId, $view): array {
+		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, &$columns, $viewId, &$view, $userId): array {
 			unset($this->tmpRows[$id]);
 			$item = $this->getRowById($id);
 			if ($viewId) {
+				$view = $this->viewMapper->find($viewId);
+				if ($view->getTableId() !== $item->getTableId()
+					|| !$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)
+					|| !$this->permissionsService->canUpdateRowsByViewId($viewId, $userId)) {
+					throw new PermissionError('Update row in view is not allowed.');
+				}
 				$this->assertTemplateView($view);
+				if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
+					throw new PermissionError('Row is no longer visible in the view.');
+				}
 				$columns = $this->columnMapper->findAll($view->getColumnIds());
 			} else {
 				$columns = $this->columnMapper->findAllByTable($item->getTableId());
