@@ -64,6 +64,57 @@ final class CalculatedTextConcurrencyTest extends TestCase {
 		}
 	}
 
+	/** @dataProvider serverDatabaseProvider */
+	public function testServerDatabaseLock(string $type, string $timeout): void {
+		if (getenv('TABLES_LOCK_TEST_DB') !== $type) {
+			$this->markTestSkipped('Requires the matching CI database service');
+		}
+		$config = $this->createMock(SystemConfig::class);
+		$config->method('getValue')->willReturnCallback(static fn ($key, $default = null) => $key === 'dbtype' ? $type : $default);
+		$factory = new ConnectionFactory($config);
+		$prefix = 'locktest_' . bin2hex(random_bytes(5)) . '_';
+		$params = ['host' => '127.0.0.1', 'port' => 4444, 'dbname' => 'nextcloud', 'user' => 'root', 'password' => 'rootpassword', 'tablePrefix' => $prefix];
+		$a = $factory->getConnection($type, $params);
+		$b = $factory->getConnection($type, $params);
+		$table = $prefix . 'tables_tables';
+		try {
+			$a->executeStatement('CREATE TABLE ' . $table . ' (id INTEGER PRIMARY KEY, title VARCHAR(100) NOT NULL)' . ($type === 'mysql' ? ' ENGINE=InnoDB' : ''));
+			$a->executeStatement("INSERT INTO $table VALUES (1, 'original')");
+			$b->executeStatement($timeout);
+			$first = $this->mapper(new ConnectionAdapter($a));
+			$second = $this->mapper(new ConnectionAdapter($b));
+			$entered = false;
+			$first->withTemplateWriteTransaction(1, function () use ($a, $table, $second, &$entered): void {
+				$a->executeStatement("UPDATE $table SET title = 'first' WHERE id = 1");
+				try {
+					$second->withTemplateWriteTransaction(1, function () use (&$entered): void {
+						$entered = true;
+					});
+					$this->fail('Second writer acquired a held row lock');
+				} catch (\OCP\DB\Exception|\Doctrine\DBAL\Exception $e) {
+					$this->assertMatchesRegularExpression('/lock|timeout/i', $e->getMessage());
+				}
+				$this->assertFalse($entered);
+			});
+			$second->withTemplateWriteTransaction(1, function () use ($b, $table): void {
+				$this->assertSame('first', $b->executeQuery("SELECT title FROM $table WHERE id = 1")->fetchOne());
+				$b->executeStatement("UPDATE $table SET title = 'second' WHERE id = 1");
+			});
+			$this->assertSame('second', $a->executeQuery("SELECT title FROM $table WHERE id = 1")->fetchOne());
+		} finally {
+			$b->close();
+			$a->executeStatement('DROP TABLE IF EXISTS ' . $table);
+			$a->close();
+		}
+	}
+
+	public static function serverDatabaseProvider(): array {
+		return [
+			'MariaDB' => ['mysql', 'SET SESSION innodb_lock_wait_timeout = 1'],
+			'PostgreSQL' => ['pgsql', "SET lock_timeout = '250ms'"],
+		];
+	}
+
 	private function mapper(ConnectionAdapter $db): Row2Mapper {
 		$logger = $this->createMock(LoggerInterface::class);
 		$user = $this->createMock(UserHelper::class);
