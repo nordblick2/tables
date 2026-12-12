@@ -14,7 +14,7 @@ on:
       - main
       - master
       - stable*
-      - feature/calculated-text-columns
+      - upstream/calculated-text-columns
 
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
