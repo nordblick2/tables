@@ -85,6 +85,7 @@
 					</div>
 					<div class="row no-padding-on-mobile space-L" :data-cy="getColumnForm">
 						<component :is="getColumnForm" :column="column"
+							v-bind="column.subtype === 'template' ? { columns: sourceColumns } : {}"
 							@update:custom-settings="onUpdateCustomSettings" />
 					</div>
 				</div>
@@ -109,6 +110,7 @@
 import NumberForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberForm.vue'
 import NumberStarsForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberStarsForm.vue'
 import NumberProgressForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberProgressForm.vue'
+import TextTemplateForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextTemplateForm.vue'
 import TextLineForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLineForm.vue'
 import TextLinkForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLinkForm.vue'
 import TextLongForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLongForm.vue'
@@ -144,6 +146,7 @@ export default {
 		NcDialog,
 		NumberForm,
 		TextLineForm,
+		TextTemplateForm,
 		TextLinkForm,
 		TextLongForm,
 		TextRichForm,
@@ -251,6 +254,9 @@ export default {
 					this.column.subtype = types[1] || ''
 				}
 			},
+		},
+		sourceColumns() {
+			return useDataStore().getColumns(this.isView, this.element?.id)
 		},
 		getColumnForm() {
 			const form = this.snakeToCamel(this.combinedType) + 'Form'
@@ -374,6 +380,10 @@ export default {
 				viewId: this.isView ? this.element.id : null,
 				tableId: !this.isView ? this.element.id : null,
 				customSettings: { width: this.column.customSettings.width },
+			}
+			if (this.column.subtype === 'template') {
+				data.customSettings.template = this.column.customSettings.template
+				data.mandatory = false
 			}
 			if (this.combinedType === ColumnTypes.TextLine) {
 				data.textUnique = this.column.textUnique
