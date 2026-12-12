@@ -55,4 +55,37 @@ class TemplateCalculationServiceTest extends TestCase {
 		(new TemplateCalculationService())->calculate('{First}', ['First' => 12], [12 => ['Anna']]);
 	}
 
+	public function testProjectionRequiresEverySourceColumn(): void {
+		$service = new TemplateCalculationService();
+		$template = '{First} {Last}';
+		$bindings = ['First' => 12, 'Last' => 13];
+
+		$this->assertTrue($service->canExpose($template, $bindings, [12, 13, 14]));
+		$this->assertFalse($service->canExpose($template, $bindings, [12, 14]));
+		$this->assertFalse($service->canExpose($template, ['First' => 12], [12, 13, 14]));
+		$this->assertFalse($service->canExpose('{First', $bindings, [12, 13]));
+		$this->assertFalse($service->canExpose($template, ['First' => 12, 'Last' => '13'], [12, 13]));
+	}
+
+	public function testRowCalculationReplacesExistingResult(): void {
+		$column = new \OCA\Tables\Db\Column();
+		$column->setId(14);
+		$column->setType('text');
+		$column->setSubtype('template');
+		$column->setCustomSettings(json_encode([
+			'template' => '{First} {Last}',
+			'bindings' => ['First' => 12, 'Last' => 13],
+		], JSON_THROW_ON_ERROR));
+
+		$row = new \OCA\Tables\Db\Row2();
+		$row->addCell(12, 'Anna');
+		$row->addCell(13, 'Müller');
+		$row->addCell(14, 'Old result');
+		$row->markAsLoaded();
+
+		(new TemplateCalculationService())->calculateRow($row, [$column]);
+
+		$this->assertSame([['columnId' => 14, 'value' => 'Anna Müller']], $row->getChangedCells());
+	}
+
 }
