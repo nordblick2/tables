@@ -325,6 +325,7 @@ class ViewService extends SuperService {
 			$time = new DateTime();
 			$view->setLastEditBy($userId);
 			$view->setLastEditAt($time->format('Y-m-d H:i:s'));
+			$this->rowService->assertTemplateView($view);
 			$view = $this->mapper->update($view);
 
 			// notify federated shares about view metadata update
@@ -790,6 +791,7 @@ class ViewService extends SuperService {
 		$item->setLayout(ViewLayout::tryFromMixed($view['layout'] ?? null)?->value);
 		$item->setViewSettings(json_encode($this->createImportedViewSettings($view)));
 		try {
+			$this->rowService->assertTemplateView($item);
 			$importedView = $this->mapper->insert($item);
 			if ($item->getTechnicalName() === null || $item->getTechnicalName() === '') {
 				$item->setTechnicalName($this->buildDefaultTechnicalName($item->getId()));
