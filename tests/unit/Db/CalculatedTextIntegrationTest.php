@@ -247,4 +247,90 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$this->assertSame(['alice', 'bob'], $this->mapper->filterUsersSeeingRow($this->rowIds[1], $view, ['alice', 'bob']));
 	}
 
+	/** @dataProvider assignmentOutcomes */
+	public function testCalculatedCreationAndViewAssignmentAreAtomic(bool $fail): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$user = $this->createMock(UserHelper::class);
+		$tables = new \OCA\Tables\Db\TableMapper($this->connectionAdapter, $user);
+		$views = new \OCA\Tables\Db\ViewMapper($this->connectionAdapter, $user);
+		$view = new \OCA\Tables\Db\View();
+		$view->setUuid(null);
+		$view->setTableId($this->tableId);
+		$view->setTitle('Assignment view');
+		$view->setDescription('Integration fixture');
+		$view->setEmoji('');
+		$view->setSort('[]');
+		$view->setFilter('[]');
+		$view->setViewSettings('{}');
+		$view->setCreatedBy('user1');
+		$view->setLastEditBy('user1');
+		$view->setCreatedAt(date('Y-m-d H:i:s'));
+		$view->setLastEditAt(date('Y-m-d H:i:s'));
+		$view->setColumnsArray([$this->sourceId]);
+		$viewId = $views->insert($view)->getId();
+		$permissions = $this->createMock(\OCA\Tables\Service\PermissionsService::class);
+		$permissions->method('canCreateColumns')->willReturn(true);
+		$rowService = $this->createMock(\OCA\Tables\Service\RowService::class);
+		$rowService->method('withTemplateWriteTransaction')->willReturnCallback(fn ($id, $operation) => $this->mapper->withTemplateWriteTransaction($id, $operation));
+		$rowService->method('recalculateTemplateColumn')->willReturnCallback(function ($column, $userId): void {
+			$this->mapper->recalculateTemplateColumn($column, $this->columns->findAllByTable($this->tableId), $userId);
+		});
+		$newId = null;
+		$viewService = $this->createMock(\OCA\Tables\Service\ViewService::class);
+		$viewService->expects($this->once())->method('addCalculatedColumnToViewInTransaction')
+			->willReturnCallback(function ($id, $column) use ($views, $viewId, $fail, &$newId): array {
+				$this->assertSame($viewId, $id);
+				$newId = $column->getId();
+				$view = $views->find($id);
+				$view->setColumnsArray([$this->sourceId, $newId]);
+				$views->update($view);
+				$rows = $this->mapper->findAll([$newId], $this->tableId, userId: 'user1');
+				$this->assertSame(['Anna?', 'Berta?'], array_map(fn ($row) => $row->getData()[0]['value'], $rows));
+				if ($fail) {
+					throw new \RuntimeException('assignment failed after writing view');
+				}
+				return [];
+			});
+		$viewService->expects($fail ? $this->never() : $this->once())->method('notifyCalculatedColumnAddedToViews');
+		$activity = $this->createMock(\OCA\Tables\Activity\ActivityManager::class);
+		$activity->expects($fail ? $this->never() : $this->once())->method('triggerEvent');
+		$notification = $this->createMock(\OCA\Tables\Notification\NotificationHelper::class);
+		$notification->expects($fail ? $this->never() : $this->once())->method('sendNotification');
+		$service = new \OCA\Tables\Service\ColumnService(
+			$permissions, $logger, 'user1', $this->columns, $tables, $viewService, $rowService,
+			$activity, $notification, $this->createMock(\OCP\IL10N::class), $user,
+			$this->createMock(\OCA\Tables\Validation\ColumnDtoValidator::class),
+			$this->createMock(\OCA\Tables\Service\Support\AuditLogServiceInterface::class),
+		);
+		try {
+			$dto = new \OCA\Tables\Dto\Column(title: 'New display', type: 'text', subtype: 'template', customSettings: '{"template":"{Name}?"}');
+			try {
+				$created = $service->create('user1', $this->tableId, null, $dto, [$viewId, $viewId]);
+				$this->assertFalse($fail, 'Expected rollback');
+				$this->assertSame($newId, $created->getId());
+			} catch (\RuntimeException $e) {
+				$this->assertTrue($fail);
+				$this->assertSame('assignment failed after writing view', $e->getMessage());
+			}
+			$this->assertNotNull($newId);
+			$freshViews = new \OCA\Tables\Db\ViewMapper($this->connectionAdapter, $user);
+			$this->assertSame($fail ? [$this->sourceId] : [$this->sourceId, $newId], $freshViews->find($viewId)->getColumnIds());
+			$ids = array_map(fn ($column) => $column->getId(), $this->columns->findAllByTable($this->tableId));
+			$this->assertSame(!$fail, in_array($newId, $ids, true));
+			$qb = $this->connectionAdapter->getQueryBuilder();
+			$qb->select($qb->func()->count('*'))->from('tables_row_cells_text')
+				->where($qb->expr()->eq('column_id', $qb->createNamedParameter($newId)));
+			$this->assertSame($fail ? 0 : 2, (int)$qb->executeQuery()->fetchOne());
+		} finally {
+			if ($newId !== null) {
+				$qb = $this->connectionAdapter->getQueryBuilder();
+				$qb->delete('tables_row_cells_text')->where($qb->expr()->eq('column_id', $qb->createNamedParameter($newId)))->executeStatement();
+			}
+		}
+	}
+
+	public static function assignmentOutcomes(): array {
+		return ['commit' => [false], 'rollback' => [true]];
+	}
+
 }
