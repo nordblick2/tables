@@ -169,6 +169,7 @@ class RelationService {
 			$targetColumn = $this->columnMapper->find($settings[Column::RELATION_LABEL_COLUMN]);
 			if ($isView) {
 				$view = $this->viewMapper->find($targetId);
+				(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
 				if (!in_array($targetColumn->getId(), $view->getColumnIds(), true)) {
 					$this->cacheRelationData[$cacheKey] = [];
 					return [];
@@ -193,7 +194,7 @@ class RelationService {
 					$this->userId
 				);
 			}
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException|\OCA\Tables\Errors\PermissionError) {
 			$this->cacheRelationData[$cacheKey] = [];
 			return [];
 		}
