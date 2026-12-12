@@ -77,8 +77,27 @@ class TemplateCalculationService {
 	 *
 	 * @param list<array{columnId: int, value: mixed}> $cells
 	 */
-	public function calculateFromCells(string $template, array $bindings, array $cells): string {
-		return $this->calculate($template, $bindings, array_column($cells, 'value', 'columnId'));
+	public function calculateFromCells(string $template, array $bindings, array $cells, array $columns = []): string {
+		$values = array_column($cells, 'value', 'columnId');
+		foreach ($columns as $column) {
+			$id = $column->getId();
+			// A stored cell, including an explicit empty value, overrides the default.
+			if ($this->isSupportedSource($column) && !array_key_exists($id, $values)) {
+				$values[$id] = $this->sourceDefault($column);
+			}
+		}
+		return $this->calculate($template, $bindings, $values);
+	}
+
+	/** Match the table display: dynamic date defaults are input suggestions, not stored dates. */
+	public function sourceDefault(\OCA\Tables\Db\Column $column): string|float|int|null {
+		return match ($column->getType()) {
+			'text' => $column->getTextDefault(),
+			'number' => $column->getNumberDefault(),
+			'datetime' => in_array($column->getDatetimeDefault(), ['now', 'today', 'none', ''], true)
+				? null : $column->getDatetimeDefault(),
+			default => null,
+		};
 	}
 
 	/** Values must be scalar or null; structured values require explicit formatting upstream. */
@@ -181,7 +200,7 @@ class TemplateCalculationService {
 			$bindings = $settings['bindings'];
 			$row->insertOrUpdateCell([
 				'columnId' => $column->getId(),
-				'value' => $this->calculateFromCells($template, $bindings, $row->getData() ?? []),
+				'value' => $this->calculateFromCells($template, $bindings, $row->getData() ?? [], $columns),
 			]);
 		}
 	}
