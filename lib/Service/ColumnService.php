@@ -149,6 +149,7 @@ class ColumnService extends SuperService {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
+		$this->rowService->assertTemplateView($view);
 		$viewColumns = $this->mapper->findAll($view->getColumnIds());
 
 		return $this->enhanceColumns($viewColumns, $view);
