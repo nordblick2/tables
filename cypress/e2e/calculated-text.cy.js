@@ -16,7 +16,7 @@ describe('Calculated text columns', () => {
 
 		cy.openCreateColumnModal(false)
 		cy.get('[data-cy="columnTypeFormInput"]').clear().type('Display')
-		cy.contains('label', 'Calculated text').click()
+		cy.get('[data-cy="createColumnCalculatedTextSwitch"]').contains('Calculated text').click()
 		cy.get('[data-cy="calculatedTextTemplate"]').should('be.visible')
 		cy.contains('.template-form button', '{Source}').click()
 		cy.get('[data-cy="calculatedTextTemplate"]').type('!')
