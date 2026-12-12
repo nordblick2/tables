@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         databases: [ 'mysql' ]
-        server-versions: ${{ github.ref == 'refs/heads/feature/calculated-text-columns' && fromJSON('["stable34"]') || fromJSON('["stable34","stable35","master"]') }}
+        server-versions: ['stable34', 'stable35', 'master']
         include:
           - php-versions: 8.3
 
@@ -141,7 +141,7 @@ jobs:
         with:
           wait-on: '${{ env.CYPRESS_baseUrl }}'
           working-directory: 'apps/${{ env.APP_NAME }}'
-          command: ${{ github.ref == 'refs/heads/feature/calculated-text-columns' && 'npx cypress run --spec cypress/e2e/calculated-text.cy.js' || 'npm run test:e2e:cypress' }}
+          command: npm run test:e2e:cypress
           config: defaultCommandTimeout=10000,video=false
         env:
           # https://github.com/cypress-io/github-action/issues/124
