@@ -270,6 +270,7 @@ class RowService extends SuperService {
 		$row2 = new Row2();
 		$row2->setTableId($tableId);
 		$row2->setData($data);
+		$this->calculateTemplateColumns($row2);
 		try {
 			$insertedRow = $this->row2Mapper->insert($row2, $this->userId);
 			$this->attachAliasPayload($insertedRow, $columns);
@@ -297,6 +298,13 @@ class RowService extends SuperService {
 				$this->rowVisibility->forget($insertedRow->getId());
 			}
 		}
+	}
+
+
+	/** Recalculate from the complete table row, not just the edited view. */
+	private function calculateTemplateColumns(Row2 $row): void {
+		$columns = $this->columnMapper->findAllByTable($row->getTableId());
+		(new TemplateCalculationService())->calculateRow($row, $columns);
 	}
 
 	/**
@@ -397,6 +405,10 @@ class RowService extends SuperService {
 			}
 
 			$column = $this->getColumnFromColumnsArray($columnId, $columns);
+
+			if ($column && $column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+				continue; // Calculated values are never accepted from the client.
+			}
 
 			if ($column) {
 				$this->validateColumnValueLimits($column, $entry['value']);
@@ -693,6 +705,7 @@ class RowService extends SuperService {
 			}
 		}
 
+		$this->calculateTemplateColumns($item);
 		$updatedRow = $this->row2Mapper->update($item, $this->userId);
 		$this->attachAliasPayload($updatedRow, $columns);
 
