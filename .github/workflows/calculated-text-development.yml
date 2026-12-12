@@ -115,6 +115,8 @@ jobs:
 
   template-mariadb:
     runs-on: ubuntu-latest
+    env:
+      TABLES_LOCK_TEST_DB: mysql
     services:
       mariadb:
         image: ghcr.io/nextcloud/continuous-integration-mariadb-11.4:latest # zizmor: ignore[unpinned-images]
@@ -195,6 +197,8 @@ jobs:
 
   template-postgresql:
     runs-on: ubuntu-latest
+    env:
+      TABLES_LOCK_TEST_DB: pgsql
     services:
       postgres:
         image: ghcr.io/nextcloud/continuous-integration-postgres-16:latest # zizmor: ignore[unpinned-images]
