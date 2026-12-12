@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 01e235b580e614d8185b1d75ea663d7416031c8c
+          ref: d16d731fa56c4a56ec3f78aca6afadee0e1fca4c
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -30,7 +30,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: true
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 01e235b580e614d8185b1d75ea663d7416031c8c
+          test "$(git rev-parse HEAD)" = d16d731fa56c4a56ec3f78aca6afadee0e1fca4c
           composer install --no-dev --no-interaction --prefer-dist
           npm ci
           npm run build
@@ -50,11 +50,11 @@ jobs:
           # Nextcloud Tables – berechnete Textspalten
           
           Unsignierte Testversion, Basis 3.0.0-dev.3.
-          Quellcode: 01e235b580e614d8185b1d75ea663d7416031c8c.
-          Getestet auf stable34, stable35 und master: je 20 Cypress-Tests erfolgreich.
-          PHP: SQLite, MariaDB, PostgreSQL, je 1024 Testfälle; insgesamt 7 übersprungen.
-          CI: https://github.com/nordblick2/tables/actions/runs/48996150725
-          CI: https://github.com/nordblick2/tables/actions/runs/48996150761
+          Quellcode: d16d731fa56c4a56ec3f78aca6afadee0e1fca4c.
+          Cypress erfolgreich auf stable34, stable35 und master, inklusive Default-Regressionstest.
+          PHP-Kern- und Datenbanktests (SQLite, MariaDB, PostgreSQL) sowie Frontend-Build erfolgreich.
+          CI: https://github.com/nordblick2/tables/actions/runs/49010448188
+          CI: https://github.com/nordblick2/tables/actions/runs/49010448108
           
           ## Installation auf Nextcloud 35
           Nur auf einer Testinstanz. Datenbank, Konfiguration und App-Verzeichnis
@@ -94,7 +94,7 @@ jobs:
           cat SHA256SUMS
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: tables-calculated-text-01e235b
+          name: tables-calculated-text-d16d731
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 30
