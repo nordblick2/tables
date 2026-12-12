@@ -305,7 +305,14 @@ class ColumnService extends SuperService {
 		$this->updateMetadata($item, $userId, true);
 
 		try {
-			$entity = $this->mapper->insert($item);
+			$entity = $item->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE ? $this->mapper->insert($item) : $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId): Column {
+				$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()));
+				$entity = $this->mapper->insert($item);
+				if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+					$this->rowService->recalculateTemplateColumn($entity, (string)($userId ?? $this->userId));
+				}
+				return $entity;
+			});
 		} catch (\OCP\DB\Exception $e) {
 			$this->handleColumnPersistDbException($e, static::class . ' - ' . __FUNCTION__);
 		}
@@ -444,7 +451,14 @@ class ColumnService extends SuperService {
 
 			$this->updateMetadata($item, $userId);
 			try {
-				$updatedColumn = $this->mapper->update($item);
+				$updatedColumn = $item->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE ? $this->mapper->update($item) : $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId, $previousSettings): Column {
+					$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()), $previousSettings);
+					$updatedColumn = $this->mapper->update($item);
+					if ($updatedColumn->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+						$this->rowService->recalculateTemplateColumn($updatedColumn, (string)($userId ?? $this->userId));
+					}
+					return $updatedColumn;
+				});
 
 				$this->activityManager->triggerEvent(
 					objectType: ActivityManager::TABLES_OBJECT_COLUMN,
