@@ -30,7 +30,8 @@ describe('Calculated text columns', () => {
 		cy.contains('table th', 'Display').should('exist')
 		cy.contains('tbody td', 'Anna!').should('be.visible')
 
-		cy.get('[data-cy="ncTable"] [data-cy="editRowBtn"]').first().click()
+		cy.contains('tbody tr', 'Anna!').find('[data-cy="rowActionMenu"] button').first().click()
+		cy.get('[data-cy="editRowBtn"]').should('be.visible').click()
 		cy.get('[data-cy="editRowModal"] input').first().clear().type('Berta')
 		cy.get('[data-cy="editRowModal"] input').should('have.length', 1)
 		cy.get('[data-cy="editRowSaveButton"]').click()
