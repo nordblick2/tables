@@ -18,8 +18,11 @@ function install(source) {
 	docker('exec', UPDATE_TEST_CONTAINER, 'rm', '-rf', app)
 	docker('cp', source + '/.', UPDATE_TEST_CONTAINER + ':' + app)
 	docker('exec', UPDATE_TEST_CONTAINER, 'chown', '-R', 'www-data:www-data', app)
-	occ('upgrade')
-	occ('app:enable', 'tables')
+	console.log(occ('app:enable', 'tables'))
+	console.log(occ('upgrade'))
+	console.log(occ('status'))
+	const version = docker('exec', UPDATE_TEST_CONTAINER, 'php', '-r', `echo simplexml_load_file('${app}/appinfo/info.xml')->version;`).trim()
+	assert.equal(occ('config:app:get', 'tables', 'installed_version').trim(), version, 'Installed app version must match deployed code')
 	docker('exec', UPDATE_TEST_CONTAINER, 'sh', '-c', 'cd ' + app + ' && sha256sum -c BUILD-ASSETS.sha256')
 }
 const profile = mkdtempSync(join(tmpdir(), 'tables-update-profile-'))
@@ -35,7 +38,8 @@ try {
 	await page.locator('button[type="submit"], input[type="submit"]').first().click()
 	await page.waitForURL(url => !url.pathname.endsWith('/login'))
 	async function load() {
-		await page.goto(base + '/apps/tables')
+		const response = await page.goto(base + '/apps/tables')
+		assert.equal(response?.status(), 200, 'Tables must be available after upgrade: ' + await page.title())
 		await page.locator('[data-cy="navigationCreateTableIcon"]').waitFor()
 		return await page.locator('script[src*="tables-main"]').evaluateAll(nodes => nodes.map(n => n.src))
 	}
