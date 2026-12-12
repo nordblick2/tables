@@ -808,6 +808,7 @@ class Row2Mapper {
 		}
 
 		try {
+			(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
 			$filter = $view->getFilterArray();
 			if ($filter === []) {
 				return $userIds;
