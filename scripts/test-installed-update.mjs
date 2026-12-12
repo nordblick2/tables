@@ -101,15 +101,27 @@ try {
 	const after = await load()
 	assert.equal(after.length, 1)
 	assert.notEqual(after[0], before[0], 'App upgrade must change the entrypoint cache key in the same browser')
+	console.log('Verified entrypoint cache key change:', { before, after })
 	await page.goto(tableUrl)
 	await expect(page.locator('tbody td').filter({ hasText: /^Anna - Nord$/ })).toBeVisible()
 	await openColumn(false)
 	await expect(page.locator('[data-cy="createColumnCalculatedTextSwitch"]')).toContainText('Berechneter Text')
 	await page.locator('[data-cy="createColumnCalculatedTextSwitch"]').click()
 	await expect(page.locator('.template-form')).toContainText('Textvorlage')
+	// Close the localization-check dialog completely before opening the
+	// column action menu. Nextcloud actions need not have button semantics.
 	await page.keyboard.press('Escape')
+	await page.locator('.modal-container .create-column').waitFor({ state: 'hidden' })
+	await page.locator('.toast-success, [class*="toast_success"]').first().waitFor({ state: 'hidden', timeout: 20000 })
 	await page.locator('table th .clickable').filter({ hasText: /^Company$/ }).click()
-	await page.getByRole('button', { name: /Edit column|Spalte bearbeiten/ }).click()
+	const editAction = page.locator('[aria-label="Edit column"], [aria-label="Spalte bearbeiten"]')
+	try {
+		await editAction.waitFor({ state: 'visible' })
+	} catch (error) {
+		console.log('Visible action labels:', await page.locator('[aria-label]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))))
+		throw error
+	}
+	await editAction.click()
 	await expect(defaultField()).toHaveValue('Nord')
 	await defaultField().fill('Sued')
 	await page.locator('.modal-container').getByRole('button', { name: /^(Save|Speichern)$/ }).click()
