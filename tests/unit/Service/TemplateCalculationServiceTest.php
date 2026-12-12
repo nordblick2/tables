@@ -88,4 +88,23 @@ class TemplateCalculationServiceTest extends TestCase {
 		$this->assertSame([['columnId' => 14, 'value' => 'Anna Müller']], $row->getChangedCells());
 	}
 
+	/** @dataProvider numericTextProvider */
+	public function testNumericLookingTextChangesArePersistable(string $before, string $after): void {
+		$row = new \OCA\Tables\Db\Row2();
+		$row->addCell(12, $before);
+		$row->addCell(14, $before);
+		$row->markAsLoaded();
+		$column = new \OCA\Tables\Db\Column();
+		$column->setId(14);
+		$column->setType('text');
+		$column->setSubtype('template');
+		$column->setCustomSettings(json_encode(['template' => '{Code}', 'bindings' => ['Code' => 12]], JSON_THROW_ON_ERROR));
+		$row->insertOrUpdateCell(['columnId' => 12, 'value' => $after]);
+		(new TemplateCalculationService())->calculateRow($row, [$column]);
+		$this->assertSame([$after, $after], array_column($row->getChangedCells(), 'value'));
+	}
+
+	public static function numericTextProvider(): array {
+		return [['01', '1'], ['00123', '123'], ['1.00', '1.0'], ['0', '00']];
+	}
 }
