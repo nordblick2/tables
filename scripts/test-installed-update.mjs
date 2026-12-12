@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,7 +13,7 @@ const app = '/var/www/html/custom_apps/tables'
 const docker = (...args) => execFileSync('docker', args, { stdio: 'pipe' }).toString()
 const occ = (...args) => docker('exec', '-u', 'www-data', UPDATE_TEST_CONTAINER, 'php', '/var/www/html/occ', ...args)
 function install(source) {
-	occ('app:disable', 'tables')
+	if (docker('exec', UPDATE_TEST_CONTAINER, 'sh', '-c', 'test -d '+app+' && echo installed || true').trim() === 'installed') occ('app:disable', 'tables')
 	docker('exec', UPDATE_TEST_CONTAINER, 'mkdir', '-p', '/var/www/html/custom_apps')
 	docker('exec', UPDATE_TEST_CONTAINER, 'rm', '-rf', app)
 	docker('cp', source + '/.', UPDATE_TEST_CONTAINER + ':' + app)
@@ -40,12 +40,57 @@ try {
 		return await page.locator('script[src*="tables-main"]').evaluateAll(nodes => nodes.map(n => n.src))
 	}
 	const before = await load()
+	await page.locator('[data-cy="navigationCreateTableIcon"]').click()
+	await page.locator('[data-cy="createTableModal"] input[type="text"]').fill('Upgrade regression')
+	await page.locator('.tile').filter({ hasText: /Custom table|Benutzerdefinierte Tabelle|Eigene Tabelle/ }).click()
+	await page.locator('[data-cy="createTableModal"]').getByRole('button', { name: /Create table|Tabelle erstellen/ }).click()
+	await page.getByRole('heading', { name: 'Upgrade regression' }).waitFor()
+	async function openColumn(first) {
+		if (first) await page.getByRole('button', { name: /Create column|Spalte erstellen/ }).click()
+		else {
+			await page.locator('[data-cy="customTableAction"] button').click()
+			await page.locator('[data-cy="dataTableCreateColumnBtn"]').click()
+		}
+	}
+	await openColumn(true)
+	await page.locator('[data-cy="columnTypeFormInput"]').fill('Source')
+	await page.locator('[data-cy="createColumnSaveBtn"]').click()
+	await page.locator('[data-cy="createRowBtn"]').click()
+	await page.locator('[data-cy="createRowModal"] [data-cy="Source"] input').fill('Anna')
+	await page.locator('[data-cy="createRowSaveButton"]').click()
+	await expect(page.locator('tbody td').filter({ hasText: /^Anna$/ })).toBeVisible()
+	await openColumn(false)
+	await page.locator('[data-cy="columnTypeFormInput"]').fill('Company')
+	const defaultField = () => page.locator('.modal-container .create-column .row > .fix-col-4').filter({ hasText: /^(Default|Standardwert|Standard)$/ }).locator('..').locator('input')
+	await defaultField().fill('Nord')
+	await page.locator('[data-cy="createColumnSaveBtn"]').click()
+	await openColumn(false)
+	await page.locator('[data-cy="columnTypeFormInput"]').fill('Display')
+	await page.locator('[data-cy="createColumnCalculatedTextSwitch"]').click()
+	await page.locator('[data-cy="calculatedTextTemplate"]').fill('{Source} - {Company}')
+	await page.locator('[data-cy="createColumnSaveBtn"]').click()
+	await expect(page.locator('tbody td').filter({ hasText: /^Anna - Nord$/ })).toBeVisible()
+	const tableUrl = page.url()
 	assert.equal(before.length, 1)
 	await load()
 	install(UPDATE_TEST_NEW_APP)
 	const after = await load()
 	assert.equal(after.length, 1)
 	assert.notEqual(after[0], before[0], 'App upgrade must change the entrypoint cache key in the same browser')
+	await page.goto(tableUrl)
+	await expect(page.locator('tbody td').filter({ hasText: /^Anna - Nord$/ })).toBeVisible()
+	await openColumn(false)
+	await expect(page.locator('[data-cy="createColumnCalculatedTextSwitch"]')).toContainText('Berechneter Text')
+	await page.locator('[data-cy="createColumnCalculatedTextSwitch"]').click()
+	await expect(page.locator('.template-form')).toContainText('Textvorlage')
+	await page.keyboard.press('Escape')
+	await page.locator('table th .clickable').filter({ hasText: /^Company$/ }).click()
+	await page.getByRole('button', { name: /Edit column|Spalte bearbeiten/ }).click()
+	await expect(defaultField()).toHaveValue('Nord')
+	await defaultField().fill('Sued')
+	await page.locator('.modal-container').getByRole('button', { name: /^(Save|Speichern)$/ }).click()
+	await expect(page.locator('tbody td').filter({ hasText: /^Anna - Sued$/ })).toBeVisible()
+	await expect(page.locator('tbody td').filter({ hasText: /^Anna - Nord$/ })).toHaveCount(0)
 	console.log({ before, after })
 } finally {
 	await browser?.close()
