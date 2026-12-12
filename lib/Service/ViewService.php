@@ -273,60 +273,69 @@ class ViewService extends SuperService {
 				throw new PermissionError('PermissionError: can not update view with id ' . $id);
 			}
 
-			$cardSourcesRequested = false;
-			// Resolved at most once: the column check and the card source rules both need it,
-			// and it costs a query.
-			$managedColumnIds = null;
-			$columnSelectionChanged = false;
-			$changedDataScope = [];
-			foreach ($data->updateDetail() as $parameter => $value) {
-				if (in_array($parameter, [ViewUpdatableParameters::FILTER, ViewUpdatableParameters::COLUMN_SETTINGS, ViewUpdatableParameters::VIEW_SETTINGS], true)) {
-					$changedDataScope[] = $parameter->value;
+			[$view, $changes, $changedDataScope] = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($id, $data, $userId): array {
+				$view = $this->mapper->find($id);
+				if (!$this->permissionsService->canManageView($view, $userId)) {
+					throw new PermissionError('PermissionError: can not update view with id ' . $id);
+				}
+				$changes = new ChangeSet($view);
+				$cardSourcesRequested = false;
+				// Resolved at most once: the column check and the card source rules both need it,
+				// and it costs a query.
+				$managedColumnIds = null;
+				$columnSelectionChanged = false;
+				$changedDataScope = [];
+				foreach ($data->updateDetail() as $parameter => $value) {
+					if (in_array($parameter, [ViewUpdatableParameters::FILTER, ViewUpdatableParameters::COLUMN_SETTINGS, ViewUpdatableParameters::VIEW_SETTINGS], true)) {
+						$changedDataScope[] = $parameter->value;
+					}
+
+					if ($parameter === ViewUpdatableParameters::COLUMN_SETTINGS
+						&& $value instanceof ColumnSettings
+					) {
+						$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
+						$this->assertInputColumnsAreValid($value, $managedColumnIds);
+						$columnSelectionChanged = true;
+					}
+
+					if ($parameter === ViewUpdatableParameters::VIEW_SETTINGS) {
+						$cardSourcesRequested = true;
+					}
+
+					if ($parameter === ViewUpdatableParameters::TECHNICAL_NAME) {
+						$this->assertTechnicalNameValid($value);
+					}
+
+					$insertableValue = $value instanceof JsonSerializable
+						? json_encode($value)
+						: $value;
+
+					$setterMethod = 'set' . ucfirst((string)$parameter->value);
+					$view->$setterMethod($insertableValue);
 				}
 
-				if ($parameter === ViewUpdatableParameters::COLUMN_SETTINGS
-					&& $value instanceof ColumnSettings
-				) {
-					$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
-					$this->assertInputColumnsAreValid($value, $managedColumnIds);
-					$columnSelectionChanged = true;
+				if ($cardSourcesRequested || $columnSelectionChanged) {
+					$candidateIds = $view->getColumnIds();
+					if (empty($candidateIds)) {
+						$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
+						$candidateIds = $managedColumnIds;
+					}
+
+					if ($cardSourcesRequested) {
+						$this->assertCardSourceColumnsAreValid($view, $candidateIds);
+					} else {
+						$this->dropOrphanedCardSources($view, $candidateIds);
+					}
 				}
 
-				if ($parameter === ViewUpdatableParameters::VIEW_SETTINGS) {
-					$cardSourcesRequested = true;
-				}
+				$time = new DateTime();
+				$view->setLastEditBy($userId);
+				$view->setLastEditAt($time->format('Y-m-d H:i:s'));
+				$this->rowService->assertTemplateView($view);
+				$view = $this->mapper->update($view);
 
-				if ($parameter === ViewUpdatableParameters::TECHNICAL_NAME) {
-					$this->assertTechnicalNameValid($value);
-				}
-
-				$insertableValue = $value instanceof JsonSerializable
-					? json_encode($value)
-					: $value;
-
-				$setterMethod = 'set' . ucfirst((string)$parameter->value);
-				$view->$setterMethod($insertableValue);
-			}
-
-			if ($cardSourcesRequested || $columnSelectionChanged) {
-				$candidateIds = $view->getColumnIds();
-				if (empty($candidateIds)) {
-					$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
-					$candidateIds = $managedColumnIds;
-				}
-
-				if ($cardSourcesRequested) {
-					$this->assertCardSourceColumnsAreValid($view, $candidateIds);
-				} else {
-					$this->dropOrphanedCardSources($view, $candidateIds);
-				}
-			}
-
-			$time = new DateTime();
-			$view->setLastEditBy($userId);
-			$view->setLastEditAt($time->format('Y-m-d H:i:s'));
-			$this->rowService->assertTemplateView($view);
-			$view = $this->mapper->update($view);
+				return [$view, $changes, $changedDataScope];
+			});
 
 			// notify federated shares about view metadata update
 			$this->federationService->notifyNodeUpdate($view, 'view');
@@ -791,13 +800,15 @@ class ViewService extends SuperService {
 		$item->setLayout(ViewLayout::tryFromMixed($view['layout'] ?? null)?->value);
 		$item->setViewSettings(json_encode($this->createImportedViewSettings($view)));
 		try {
-			$this->rowService->assertTemplateView($item);
-			$importedView = $this->mapper->insert($item);
-			if ($item->getTechnicalName() === null || $item->getTechnicalName() === '') {
-				$item->setTechnicalName($this->buildDefaultTechnicalName($item->getId()));
-				$importedView = $this->mapper->update($item);
-			}
-			return $importedView;
+			return $this->rowService->withTemplateWriteTransaction($tableId, function () use ($item): View {
+				$this->rowService->assertTemplateView($item);
+				$importedView = $this->mapper->insert($item);
+				if ($item->getTechnicalName() === null || $item->getTechnicalName() === '') {
+					$item->setTechnicalName($this->buildDefaultTechnicalName($item->getId()));
+					$importedView = $this->mapper->update($item);
+				}
+				return $importedView;
+			});
 		} catch (\OCP\DB\Exception $e) {
 			$this->handleViewPersistDbException($e, 'importView insert error');
 		} catch (\Exception $e) {
