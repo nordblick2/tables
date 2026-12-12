@@ -43,9 +43,11 @@
 							<NcCheckboxRadioSwitch v-if="textAppAvailable" v-model="column.subtype" value="rich" name="textTypeSelection" type="radio">
 								{{ t('tables', 'Rich text') }}
 							</NcCheckboxRadioSwitch>
-							<NcCheckboxRadioSwitch v-model="column.subtype" value="template" name="textTypeSelection" type="radio">
-								{{ t('tables', 'Calculated text') }}
-							</NcCheckboxRadioSwitch>
+							<div data-cy="createColumnCalculatedTextSwitch">
+								<NcCheckboxRadioSwitch v-model="column.subtype" value="template" name="textTypeSelection" type="radio">
+									{{ t('tables', 'Calculated text') }}
+								</NcCheckboxRadioSwitch>
+							</div>
 						</div>
 					</div>
 
