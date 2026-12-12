@@ -140,4 +140,37 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$this->assertSame(['Anna!', 'Berta!'], $this->results());
 	}
 
+	public function testColumnDeletionRollsBackCellsAndSchema(): void {
+		$this->mapper->withTemplateWriteTransaction($this->tableId, fn () => $this->backfill());
+		try {
+			$this->mapper->withTemplateWriteTransaction($this->tableId, function (): void {
+				$column = $this->columns->find($this->targetId);
+				$this->mapper->deleteDataForColumn($column);
+				$this->columns->delete($column);
+				throw new \RuntimeException('rollback deletion');
+			});
+			$this->fail('Expected rollback');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('rollback deletion', $e->getMessage());
+		}
+		$this->assertSame('template', $this->columns->find($this->targetId)->getSubtype());
+		$this->assertSame(['Anna!', 'Berta!'], $this->results());
+	}
+
+	public function testCommittedColumnDeletionRemovesOnlyDerivedCells(): void {
+		$this->mapper->withTemplateWriteTransaction($this->tableId, fn () => $this->backfill());
+		$this->mapper->withTemplateWriteTransaction($this->tableId, function (): void {
+			$column = $this->columns->find($this->targetId);
+			$this->mapper->deleteDataForColumn($column);
+			$this->columns->delete($column);
+		});
+		$rows = $this->mapper->findAll([$this->sourceId], $this->tableId, userId: 'test_user');
+		$this->assertSame(['Anna', 'Berta'], array_map(fn ($row) => array_column($row->getData(), 'value', 'columnId')[$this->sourceId], $rows));
+		$qb = $this->connectionAdapter->getQueryBuilder();
+		$qb->select($qb->func()->count('*'))->from('tables_row_cells_text')
+			->where($qb->expr()->eq('column_id', $qb->createNamedParameter($this->targetId)));
+		$this->assertSame(0, (int)$qb->executeQuery()->fetchOne());
+		$this->expectException(\OCP\AppFramework\Db\DoesNotExistException::class);
+		$this->columns->find($this->targetId);
+	}
 }
