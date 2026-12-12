@@ -81,7 +81,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
+    runs-on: ubuntu-latest
     needs: [playwright, installed-update]
 
     if: always()
