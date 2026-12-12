@@ -72,7 +72,7 @@ describe('Calculated text columns', () => {
 		cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
 		cy.contains('table th .clickable', 'Company').click()
 		cy.get('[aria-label="Edit column"]').should('be.visible').click()
-		cy.get('[data-cy="TextLineForm"] input').first().should('have.value', 'Nord').clear().type('Sued')
+		cy.contains('.modal-container .create-column .row > .fix-col-4', /^Default$/).parent().find('input').should('have.length', 1).and('have.value', 'Nord').clear().type('Sued')
 		cy.contains('.modal-container button', 'Save').click()
 		cy.contains('tbody td', 'Berta - Sued').should('be.visible')
 		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
