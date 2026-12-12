@@ -131,6 +131,7 @@ class RowService extends SuperService {
 		try {
 			if ($this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)) {
 				$view = $this->viewMapper->find($viewId);
+				$this->assertTemplateView($view);
 
 				$rows = $this->row2Mapper->findAll(
 					$view->getColumnIds(),
@@ -236,6 +237,7 @@ class RowService extends SuperService {
 				throw new PermissionError('create row at the view id = ' . $viewId . ' is not allowed.');
 			}
 
+			$this->assertTemplateView($view);
 			$columns = $this->columnMapper->findAll($view->getColumnIds());
 		}
 		if ($tableId) {
@@ -650,6 +652,7 @@ class RowService extends SuperService {
 				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
+			$this->assertTemplateView($view);
 			// is row in view?
 			if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
 				$e = new \Exception('Update row is not allowed.');
@@ -916,6 +919,7 @@ class RowService extends SuperService {
 	public function getViewRowsCount(View $view, string $userId): int {
 		if ($this->permissionsService->canReadRowsByElementId($view->getId(), 'view', $userId)) {
 			try {
+				$this->assertTemplateView($view);
 				return $this->row2Mapper->countRowsForView($view, $userId);
 			} catch (Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -942,7 +946,19 @@ class RowService extends SuperService {
 		}
 
 		$view = $this->viewMapper->find($viewId);
+		$this->assertTemplateView($view);
 		return $this->row2Mapper->isRowInViewPresent($rowId, $view, $userId);
+	}
+
+	/** Validate dependencies before exposing a view or running its query. */
+	public function assertTemplateView(View $view): void {
+		(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+	}
+
+	/** Internal schema operation; caller owns authorization and transaction. */
+	public function recalculateTemplateColumn(Column $column, string $userId): void {
+		$this->row2Mapper->recalculateTemplateColumn($column, $this->columnMapper->findAllByTable($column->getTableId()), $userId);
+		$this->tmpRows = [];
 	}
 
 	private function filterRowResult(?View $view, Row2 $row): Row2 {
@@ -950,6 +966,7 @@ class RowService extends SuperService {
 			return $row;
 		}
 
+		$this->assertTemplateView($view);
 		$columnIds = $view->getColumnIds();
 		$row->filterDataByColumns($columnIds);
 		$row->filterDataByAliasByColumns($columnIds);
