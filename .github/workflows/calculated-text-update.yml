@@ -1,7 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud contributors
+# SPDX-License-Identifier: MIT
 name: Calculated text installed update
 on:
+  pull_request:
   push:
-    branches: [feature/calculated-text-columns]
+    branches: [upstream/calculated-text-columns]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,20 +36,21 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: true
         run: |
           set -euxo pipefail
-          git worktree add --detach "$RUNNER_TEMP/old-source" df164627c3cc3f2839d869df87855570c7bb5df6
+          composer install --no-dev --no-interaction --prefer-dist
+          npm ci
+          npm run build
           for variant in old new; do
             source="$GITHUB_WORKSPACE"
-            if [[ "$variant" == old ]]; then source="$RUNNER_TEMP/old-source"; fi
             (
               cd "$source"
-              composer install --no-dev --no-interaction --prefer-dist
-              npm ci
-              npm run build
               target="$RUNNER_TEMP/$variant-package/tables"
               mkdir -p "$target"
               for entry in appinfo lib vendor js css img l10n templates COPYING LICENSES AUTHORS.md README.md CHANGELOG.md openapi.json; do
                 cp -a "$entry" "$target/"
               done
+              # Use temporary versions only in disposable package copies.
+              if [[ "$variant" == old ]]; then version=3.0.0.900; else version=3.0.0.901; fi
+              php -r '$xml = simplexml_load_file($argv[1]); $xml->version = $argv[2]; $xml->asXML($argv[1]);' "$target/appinfo/info.xml" "$version"
               bash "$GITHUB_WORKSPACE/scripts/test-package-fingerprints.sh" "$target"
             )
           done
