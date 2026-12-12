@@ -20,7 +20,13 @@ describe('Calculated text columns', () => {
 		cy.get('[data-cy="calculatedTextTemplate"]').should('be.visible')
 		cy.contains('.template-form button', '{Source}').click()
 		cy.get('[data-cy="calculatedTextTemplate"]').type('!')
+		cy.intercept('POST', '**/apps/tables/api/1/columns').as('createCalculatedColumn')
 		cy.get('[data-cy="createColumnSaveBtn"]').click()
+		cy.wait('@createCalculatedColumn').then(({ response }) => {
+			expect(response.statusCode).to.eq(200)
+			expect(response.body.subtype).to.eq('template')
+			expect(response.body.title).to.eq('Display')
+		})
 		cy.contains('table th', 'Display').should('exist')
 		cy.contains('tbody td', 'Anna!').should('be.visible')
 
