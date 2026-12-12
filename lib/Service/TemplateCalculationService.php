@@ -35,6 +35,39 @@ class TemplateCalculationService {
 		return $bindings;
 	}
 
+	/**
+	 * Compile references against the current table schema. Only plain text,
+	 * numbers and dates are supported initially; calculated sources are
+	 * excluded so dependency cycles cannot be created.
+	 *
+	 * @param \OCA\Tables\Db\Column[] $columns
+	 * @return array<string, int>
+	 */
+	public function bindColumns(string $template, array $columns, ?int $targetId = null): array {
+		$titles = [];
+		foreach ($columns as $column) {
+			if ($column->getId() === $targetId) {
+				continue;
+			}
+			$type = $column->getType();
+			if (!in_array($type, ['text', 'number', 'datetime'], true) || $column->getSubtype() === 'template') {
+				continue;
+			}
+			$titles[$column->getId()] = $column->getTitle();
+		}
+		return $this->bind($template, $titles);
+	}
+
+	/**
+	 * Convert the Row2 cell-list representation into the lookup used by
+	 * calculate(). A row can have sparse cells.
+	 *
+	 * @param list<array{columnId: int, value: mixed}> $cells
+	 */
+	public function calculateFromCells(string $template, array $bindings, array $cells): string {
+		return $this->calculate($template, $bindings, array_column($cells, 'value', 'columnId'));
+	}
+
 	/** Values must be scalar or null; structured values require explicit formatting upstream. */
 	public function calculate(string $template, array $bindings, array $values): string {
 		$result = preg_replace_callback('/\{([^{}]+)\}/u', static function (array $match) use ($bindings, $values): string {
