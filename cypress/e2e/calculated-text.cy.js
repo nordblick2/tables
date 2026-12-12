@@ -68,16 +68,54 @@ describe('Calculated text columns', () => {
 		cy.contains('tbody td', 'Berta - Nord').should('be.visible')
 		cy.contains('tbody td', 'Clara - Nord').should('be.visible')
 
-		// Changing only the default must refresh all sparse rows immediately.
+		// Persist an explicit value on one row; leave the other row sparse.
+		cy.contains('tbody tr', 'Berta - Nord').find('[data-cy="rowActionMenu"] button').first().click()
+		cy.contains('.v-popper__popper button, [role="menuitem"]', 'Edit row').should('be.visible').click()
+		cy.get('[data-cy="editRowModal"] [data-cy="Company"] input').clear().type('Test AG')
+		cy.get('[data-cy="editRowSaveButton"]').click()
+		cy.contains('tbody td', 'Berta - Test AG').should('be.visible')
+		cy.contains('tbody td', 'Clara - Nord').should('be.visible')
+
+		const changeDefault = (previous, next) => {
+			cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
+			cy.contains('table th .clickable', 'Company').click()
+			cy.get('[aria-label="Edit column"]').should('be.visible').click()
+			cy.contains('.modal-container .create-column .row > .fix-col-4', /^Default$/).parent().find('input').should('have.length', 1).and('have.value', previous).clear()
+			if (next) {
+				cy.contains('.modal-container .create-column .row > .fix-col-4', /^Default$/).parent().find('input').type(next)
+			}
+			cy.intercept('PUT', '**/apps/tables/api/1/columns/*').as('updateDefault')
+			cy.intercept('GET', '**/apps/tables/row/table/*').as('refreshCalculatedRows')
+			cy.contains('.modal-container button', 'Save').click()
+			cy.wait('@updateDefault').its('response.statusCode').should('eq', 200)
+			cy.wait('@refreshCalculatedRows').its('response.statusCode').should('eq', 200)
+		}
+		changeDefault('Nord', 'Sued')
+		cy.contains('tbody td', 'Berta - Test AG').should('be.visible')
+		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
+		cy.contains('tbody td', 'Clara - Nord').should('not.exist')
+
+		// Use a delimiter to make the empty default unambiguous in the DOM.
 		cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
-		cy.contains('table th .clickable', 'Company').click()
+		cy.contains('table th .clickable', 'Display').click()
 		cy.get('[aria-label="Edit column"]').should('be.visible').click()
-		cy.contains('.modal-container .create-column .row > .fix-col-4', /^Default$/).parent().find('input').should('have.length', 1).and('have.value', 'Nord').clear().type('Sued')
+		cy.get('[data-cy="calculatedTextTemplate"]').clear().type('{Source} - ({Company})', { parseSpecialCharSequences: false })
 		cy.contains('.modal-container button', 'Save').click()
-		cy.contains('tbody td', 'Berta - Sued').should('be.visible')
-		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
+		cy.contains('tbody td', 'Clara - (Sued)').should('be.visible')
+		changeDefault('Sued', '')
+		cy.contains('tbody td', 'Berta - (Test AG)').should('be.visible')
+		cy.contains('tbody td', 'Clara - ()').should('be.visible')
+		cy.contains('tbody td', 'Clara - (Sued)').should('not.exist')
 		cy.reload()
-		cy.contains('tbody td', 'Berta - Sued').should('be.visible')
-		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
+		cy.contains('tbody td', 'Berta - (Test AG)').should('be.visible')
+		cy.contains('tbody td', 'Clara - ()').should('be.visible')
+
+		// Referenced source columns cannot be deleted.
+		cy.intercept('DELETE', '**/apps/tables/api/1/columns/*').as('deleteReferencedColumn')
+		cy.removeColumn('Company')
+		cy.wait('@deleteReferencedColumn').its('response.statusCode').should('be.gte', 400)
+		cy.contains('table th', 'Company').should('exist')
+		cy.contains('tbody td', 'Berta - (Test AG)').should('be.visible')
+		cy.contains('tbody td', 'Clara - ()').should('be.visible')
 	})
 })
