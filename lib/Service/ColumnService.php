@@ -228,9 +228,6 @@ class ColumnService extends SuperService {
 		if (ColumnType::tryFrom($columnDto->getType()) === null) {
 			throw new BadRequestError('Column type ' . $columnDto->getType() . ' does not exist.');
 		}
-		if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
-			throw new BadRequestError('Calculated text columns are not enabled yet.');
-		}
 		$this->columnDtoValidator->validate($columnDto, true);
 		$columnTitle = $this->normalizeTitle($columnDto->getTitle(), true);
 		if ($columnTitle === null) {
@@ -393,8 +390,11 @@ class ColumnService extends SuperService {
 					if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
 						throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
 					}
-					if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE || $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
-						throw new BadRequestError('Calculated text columns are not enabled yet.');
+					// Initially support creation and template editing, not conversion of existing columns.
+					$wasTemplate = $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE;
+					$willBeTemplate = ($columnDto->getSubtype() ?? $item->getSubtype()) === Column::SUBTYPE_TEXT_TEMPLATE;
+					if ($wasTemplate !== $willBeTemplate || ($wasTemplate && $columnDto->getType() !== null && $columnDto->getType() !== Column::TYPE_TEXT)) {
+						throw new BadRequestError('Conversion to or from calculated text columns is not supported.');
 					}
 					$this->columnDtoValidator->validate($columnDto);
 					if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
@@ -919,7 +919,7 @@ class ColumnService extends SuperService {
 	 */
 	public function importColumn(Table $table, array $column): int {
 		if (($column['subtype'] ?? null) === Column::SUBTYPE_TEXT_TEMPLATE) {
-			throw new BadRequestError('Calculated text columns are not enabled yet.');
+			throw new BadRequestError('Import of calculated text columns is not supported yet.');
 		}
 		$item = new Column();
 		if (isset($column['uuid'])) {
