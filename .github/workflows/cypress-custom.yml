@@ -14,6 +14,7 @@ on:
       - main
       - master
       - stable*
+      - feature/calculated-text-columns
 
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
@@ -31,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         databases: [ 'mysql' ]
-        server-versions: [ 'stable34', 'stable35', 'master' ]
+        server-versions: ${{ github.ref == 'refs/heads/feature/calculated-text-columns' && fromJSON('["stable34"]') || fromJSON('["stable34","stable35","master"]') }}
         include:
           - php-versions: 8.3
 
@@ -140,7 +141,7 @@ jobs:
         with:
           wait-on: '${{ env.CYPRESS_baseUrl }}'
           working-directory: 'apps/${{ env.APP_NAME }}'
-          command: npm run test:e2e:cypress
+          command: ${{ github.ref == 'refs/heads/feature/calculated-text-columns' && 'npx cypress run --spec cypress/e2e/calculated-text.cy.js' || 'npm run test:e2e:cypress' }}
           config: defaultCommandTimeout=10000,video=false
         env:
           # https://github.com/cypress-io/github-action/issues/124
@@ -175,7 +176,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
+    runs-on: ubuntu-latest
     needs: cypress
 
     if: always()
