@@ -147,4 +147,17 @@ class TemplateCalculationServiceTest extends TestCase {
 			'string ID' => [['Code' => '12'], 1, 'line'],
 		];
 	}
+
+	public function testResultByteLimit(): void {
+		$service = new TemplateCalculationService();
+		$value = str_repeat('ä', 32767);
+		$this->assertSame($value . '!', $service->calculate('{A}!', ['A' => 1], [1 => $value]));
+		$this->expectException(InvalidArgumentException::class);
+		$service->calculate('{A}!!', ['A' => 1], [1 => $value]);
+	}
+
+	public function testRepeatedPlaceholderCannotAmplifyBeyondLimit(): void {
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->calculate('{A}{A}', ['A' => 1], [1 => str_repeat('x', 32768)]);
+	}
 }
