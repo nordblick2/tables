@@ -230,4 +230,21 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$freshViews = new \OCA\Tables\Db\ViewMapper($this->connectionAdapter, $user);
 		$this->assertSame([$this->sourceId, $this->targetId], $freshViews->find($viewId)->getColumnIds());
 	}
+	public function testEventRecipientsCannotObserveHiddenCalculatedDependencies(): void {
+		$this->mapper->withTemplateWriteTransaction($this->tableId, fn () => $this->backfill());
+		$view = new \OCA\Tables\Db\View();
+		$view->setId(42);
+		$view->setTableId($this->tableId);
+		$view->setColumnsArray([$this->targetId]);
+		$this->assertSame([], $this->mapper->filterUsersSeeingRow($this->rowIds[0], $view, ['alice', 'bob']));
+		$view->setColumnsArray([$this->sourceId]);
+		$view->setFilterArray([[['columnId' => $this->targetId, 'operator' => 'contains', 'value' => 'Anna']]]);
+		$this->assertSame([], $this->mapper->filterUsersSeeingRow($this->rowIds[0], $view, ['alice', 'bob']));
+		$view->setColumnsArray([$this->sourceId, $this->targetId]);
+		$this->assertSame(['alice', 'bob'], $this->mapper->filterUsersSeeingRow($this->rowIds[0], $view, ['alice', 'bob']));
+		$this->assertSame([], $this->mapper->filterUsersSeeingRow($this->rowIds[1], $view, ['alice', 'bob']));
+		$view->setFilterArray([]);
+		$this->assertSame(['alice', 'bob'], $this->mapper->filterUsersSeeingRow($this->rowIds[1], $view, ['alice', 'bob']));
+	}
+
 }
