@@ -31,9 +31,9 @@ describe('Calculated text columns', () => {
 		cy.contains('tbody td', 'Anna!').should('be.visible')
 
 		cy.contains('tbody tr', 'Anna!').find('[data-cy="rowActionMenu"] button').first().click()
-		cy.get('[data-cy="editRowBtn"]').should('be.visible').click()
+		cy.contains('.v-popper__popper button, [role="menuitem"]', 'Edit row').should('be.visible').click()
 		cy.get('[data-cy="editRowModal"] input').first().clear().type('Berta')
-		cy.get('[data-cy="editRowModal"] input').should('have.length', 1)
+		cy.get('[data-cy="editRowModal"] input[type="text"]').should('have.length', 1)
 		cy.get('[data-cy="editRowSaveButton"]').click()
 		cy.contains('tbody td', 'Berta!').should('be.visible')
 		cy.get('[data-cy="createRowBtn"]').click()
@@ -43,7 +43,7 @@ describe('Calculated text columns', () => {
 		cy.contains('tbody td', 'Clara!').should('be.visible')
 
 		// Wait for row-save notifications to stop covering the column editor.
-		cy.get('.toastify.toast-success', { timeout: 20000 }).should('not.exist')
+		cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
 		cy.contains('table th .clickable', 'Display').click()
 		cy.get('[aria-label="Edit column"]').should('be.visible').click()
 		cy.get('[data-cy="calculatedTextTemplate"]').should('have.value', '{Source}!').clear()
