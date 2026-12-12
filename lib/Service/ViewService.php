@@ -792,6 +792,24 @@ class ViewService extends SuperService {
 		}
 	}
 
+	/** Add a calculated column under the caller's table lock, without publishing events. */
+	public function addCalculatedColumnToViewInTransaction(int $viewId, Column $column, ?string $userId): array {
+		$userId = $this->permissionsService->preCheckUserId($userId);
+		$view = $this->mapper->find($viewId);
+		if ($view->getTableId() !== $column->getTableId() || !$this->permissionsService->canManageView($view, $userId)) {
+			throw new PermissionError('Cannot add calculated column to this view.');
+		}
+		$settings = $view->getColumnsSettingsArray();
+		$orders = array_map(fn (ViewColumnInformation $setting) => $setting->getOrder(), $settings);
+		$settings[] = new ViewColumnInformation($column->getId(), $orders ? max($orders) + 1 : 0);
+		return $this->persistViewUpdate($viewId, new ViewUpdateInput(columnSettings: new ColumnSettings($settings)), $userId);
+	}
+
+	/** Publish committed view updates using the existing notification path. */
+	public function notifyCalculatedColumnAddedToViews(array $updates): void {
+		$this->notifyColumnRemovalFromViews($updates);
+	}
+
 	/**
 	 * @param int $tableId
 	 * @param array $view
