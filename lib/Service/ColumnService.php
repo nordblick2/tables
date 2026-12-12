@@ -303,11 +303,20 @@ class ColumnService extends SuperService {
 		$this->updateMetadata($item, $userId, true);
 
 		try {
-			$entity = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId): Column {
+			$viewUpdates = [];
+			$entity = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId, $viewId, $selectedViewIds, &$viewUpdates): Column {
 				$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()));
 				$entity = $this->mapper->insert($item);
 				if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
 					$this->rowService->recalculateTemplateColumn($entity, (string)($userId ?? $this->userId));
+					if ($entity->getTechnicalName() === null || $entity->getTechnicalName() === '') {
+						$entity->setTechnicalName($this->buildDefaultTechnicalName($entity->getId()));
+						$entity = $this->mapper->update($entity);
+					}
+					$targetViews = array_unique(array_map('intval', array_merge($viewId ? [$viewId] : [], $selectedViewIds)));
+					foreach ($targetViews as $targetViewId) {
+						$viewUpdates[] = $this->viewService->addCalculatedColumnToViewInTransaction($targetViewId, $entity, $userId);
+					}
 				}
 				return $entity;
 			});
@@ -325,24 +334,28 @@ class ColumnService extends SuperService {
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 		}
-		if (isset($view) && $view) {
-			// Add columns to view(s)
-			$this->viewService->addColumnToView($view, $entity, $userId);
-		}
-		foreach ($selectedViewIds as $viewId) {
-			try {
-				$view = $this->viewService->find($viewId);
-			} catch (InternalError|MultipleObjectsReturnedException $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-			} catch (PermissionError) {
-				throw new PermissionError('Can not add column to view, no permission.');
-			} catch (DoesNotExistException $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+			$this->viewService->notifyCalculatedColumnAddedToViews($viewUpdates);
+		} else {
+			if (isset($view) && $view) {
+				// Add columns to view(s)
+				$this->viewService->addColumnToView($view, $entity, $userId);
 			}
+			foreach ($selectedViewIds as $viewId) {
+				try {
+					$view = $this->viewService->find($viewId);
+				} catch (InternalError|MultipleObjectsReturnedException $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				} catch (PermissionError) {
+					throw new PermissionError('Can not add column to view, no permission.');
+				} catch (DoesNotExistException $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
 
-			$this->viewService->addColumnToView($view, $entity, $userId);
+				$this->viewService->addColumnToView($view, $entity, $userId);
+			}
 		}
 
 		$this->activityManager->triggerEvent(
