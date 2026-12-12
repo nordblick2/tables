@@ -221,7 +221,7 @@ export const useDataStore = defineStore('data', {
 			if (stateId && this.columns[stateId]) {
 				const col = parseCol(res.data)
 				this.columns[stateId] = this.columns[stateId].map(c => c.id === col.id ? col : c)
-				if (col.type === 'text-template' || res.data.subtype === 'template') {
+				if (this.columns[stateId].some(column => column.type === 'text-template' || column.subtype === 'template')) {
 					await this.loadRowsFromBE({ viewId: isView ? elementId : null, tableId: isView ? null : elementId })
 				}
 			}
