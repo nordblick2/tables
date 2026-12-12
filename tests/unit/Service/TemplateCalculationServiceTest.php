@@ -160,4 +160,38 @@ class TemplateCalculationServiceTest extends TestCase {
 		$this->expectException(InvalidArgumentException::class);
 		(new TemplateCalculationService())->calculate('{A}{A}', ['A' => 1], [1 => str_repeat('x', 32768)]);
 	}
+	public function testSparseCellsUseDefaultsButStoredValuesWin(): void {
+		$source = new \OCA\Tables\Db\Column();
+		$source->setId(12);
+		$source->setType('text');
+		$source->setSubtype('line');
+		$source->setTextDefault('Nord');
+		$number = new \OCA\Tables\Db\Column();
+		$number->setId(13);
+		$number->setType('number');
+		$number->setNumberDefault(0);
+		$service = new TemplateCalculationService();
+		$bindings = ['Firma' => 12, 'Nummer' => 13];
+		$this->assertSame('Nord/0', $service->calculateFromCells('{Firma}/{Nummer}', $bindings, [], [$source, $number]));
+		$this->assertSame('/7', $service->calculateFromCells('{Firma}/{Nummer}', $bindings, [
+			['columnId' => 12, 'value' => ''], ['columnId' => 13, 'value' => 7],
+		], [$source, $number]));
+		$source->setTextDefault('Süd');
+		$this->assertSame('Süd/0', $service->calculateFromCells('{Firma}/{Nummer}', $bindings, [], [$source, $number]));
+		$this->assertSame('Individuell/0', $service->calculateFromCells('{Firma}/{Nummer}', $bindings, [
+			['columnId' => 12, 'value' => 'Individuell'],
+		], [$source, $number]));
+	}
+
+	public function testDynamicDateDefaultsAreNotLiteralResults(): void {
+		$source = new \OCA\Tables\Db\Column();
+		$source->setId(12);
+		$source->setType('datetime');
+		$service = new TemplateCalculationService();
+		foreach (['now', 'today', 'none', ''] as $default) {
+			$source->setDatetimeDefault($default);
+			$this->assertSame('[]', $service->calculateFromCells('[{Date}]', ['Date' => 12], [], [$source]));
+		}
+	}
+
 }
