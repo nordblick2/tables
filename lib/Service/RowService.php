@@ -955,6 +955,11 @@ class RowService extends SuperService {
 		(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
 	}
 
+	/** Internal coordination primitive for authorized schema and row operations. */
+	public function withTemplateWriteTransaction(int $tableId, callable $operation): mixed {
+		return $this->row2Mapper->withTemplateWriteTransaction($tableId, $operation);
+	}
+
 	/** Internal schema operation; caller owns authorization and transaction. */
 	public function recalculateTemplateColumn(Column $column, string $userId): void {
 		$this->row2Mapper->recalculateTemplateColumn($column, $this->columnMapper->findAllByTable($column->getTableId()), $userId);
