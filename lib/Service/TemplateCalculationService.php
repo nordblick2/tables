@@ -13,6 +13,8 @@ use InvalidArgumentException;
 
 /** Pure placeholder substitution; callers supply permission-checked column values. */
 class TemplateCalculationService {
+	public const MAX_RESULT_BYTES = 65535;
+
 	/** @return array<string, int> */
 	public function bind(string $template, array $columns): array {
 		preg_match_all('/\{([^{}]+)\}/u', $template, $matches);
@@ -81,22 +83,41 @@ class TemplateCalculationService {
 
 	/** Values must be scalar or null; structured values require explicit formatting upstream. */
 	public function calculate(string $template, array $bindings, array $values): string {
-		$result = preg_replace_callback('/\{([^{}]+)\}/u', static function (array $match) use ($bindings, $values): string {
-			if (!array_key_exists($match[1], $bindings)) {
-				throw new InvalidArgumentException('Unbound placeholder: ' . $match[1]);
-			}
-			$value = $values[$bindings[$match[1]]] ?? null;
-			if ($value === null) {
-				return '';
-			}
-			if (!is_scalar($value)) {
-				throw new InvalidArgumentException('Unsupported structured value');
-			}
-			return is_bool($value) ? ($value ? 'true' : 'false') : (string)$value;
-		}, $template);
-		if ($result === null) {
+		if (preg_match_all('/\{([^{}]+)\}/u', $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
 			throw new InvalidArgumentException('Invalid UTF-8 template');
 		}
+		$length = strlen($template);
+		foreach ($matches as $match) {
+			$length -= strlen($match[0][0]);
+		}
+		$replacements = [];
+		foreach ($matches as $match) {
+			$name = $match[1][0];
+			if (!array_key_exists($name, $bindings)) {
+				throw new InvalidArgumentException('Unbound placeholder: ' . $name);
+			}
+			$value = $values[$bindings[$name]] ?? null;
+			if ($value !== null && !is_scalar($value)) {
+				throw new InvalidArgumentException('Unsupported structured value');
+			}
+			$value = is_bool($value) ? ($value ? 'true' : 'false') : (string)$value;
+			if (strlen($value) > self::MAX_RESULT_BYTES - $length) {
+				throw new InvalidArgumentException('Calculated text exceeds maximum result length');
+			}
+			$length += strlen($value);
+			$replacements[] = $value;
+		}
+		if ($length > self::MAX_RESULT_BYTES) {
+			throw new InvalidArgumentException('Calculated text exceeds maximum result length');
+		}
+		$result = '';
+		$offset = 0;
+		foreach ($matches as $index => $match) {
+			[$placeholder, $position] = $match[0];
+			$result .= substr($template, $offset, $position - $offset) . $replacements[$index];
+			$offset = $position + strlen($placeholder);
+		}
+		$result .= substr($template, $offset);
 		return $result;
 	}
 	/**
