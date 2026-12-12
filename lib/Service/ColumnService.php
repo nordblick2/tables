@@ -306,7 +306,7 @@ class ColumnService extends SuperService {
 		$this->updateMetadata($item, $userId, true);
 
 		try {
-			$entity = $item->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE ? $this->mapper->insert($item) : $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId): Column {
+			$entity = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId): Column {
 				$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()));
 				$entity = $this->mapper->insert($item);
 				if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
@@ -387,73 +387,76 @@ class ColumnService extends SuperService {
 			if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
 				throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
 			}
-			if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE || $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
-				throw new BadRequestError('Calculated text columns are not enabled yet.');
-			}
-			$this->columnDtoValidator->validate($columnDto);
-			if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
-				|| ($columnDto->getSubtype() !== null && $columnDto->getSubtype() !== $item->getSubtype())) {
-				$this->assertTemplateSourceUnused($item);
-			}
-			$title = $this->normalizeTitle($columnDto->getTitle(), false);
-
-			if ($title !== null) {
-				$item->setTitle($title);
-			}
-			if ($columnDto->getTechnicalName() !== null) {
-				$item->setTechnicalName($columnDto->getTechnicalName());
-			}
-			if ($columnDto->getType() !== null) {
-				$item->setType($columnDto->getType());
-			}
-			if ($columnDto->getSubtype() !== null) {
-				$item->setSubtype($columnDto->getSubtype());
-			}
-			if ($columnDto->getNumberPrefix() !== null) {
-				$item->setNumberPrefix($columnDto->getNumberPrefix());
-			}
-			if ($columnDto->getNumberSuffix() !== null) {
-				$item->setNumberSuffix($columnDto->getNumberSuffix());
-			}
-			if ($columnDto->isMandatory() !== null) {
-				$item->setMandatory($columnDto->isMandatory());
-			}
-			$item->setDescription($columnDto->getDescription());
-			$item->setTextDefault($columnDto->getTextDefault());
-			$item->setTextAllowedPattern($columnDto->getTextAllowedPattern());
-			$item->setTextMaxLength($columnDto->getTextMaxLength());
-			$item->setTextUnique($columnDto->getTextUnique());
-			$item->setNumberDefault($columnDto->getNumberDefault());
-			$item->setNumberMin($columnDto->getNumberMin());
-			$item->setNumberMax($columnDto->getNumberMax());
-			$item->setNumberDecimals($columnDto->getNumberDecimals());
-			if ($columnDto->getSelectionOptions() !== null || $columnDto->getSelectionDefault() !== null) {
-				$selectionOptions = SelectionOptions::createFromInputJsonString(
-					$columnDto->getSelectionOptions(),
-					$columnDto->getSelectionDefault(),
-				);
-				$selectionOptions->assignServerManagedUuids($item->getSelectionOptionsCollection());
-				$item->setSelectionOptionsCollection($selectionOptions);
-			}
-			$item->setDatetimeDefault($columnDto->getDatetimeDefault());
-
-			if ($columnDto->getUsergroupDefault() !== null) {
-				$item->setUsergroupDefault($columnDto->getUsergroupDefault());
-			}
-			$item->setUsergroupMultipleItems($columnDto->getUsergroupMultipleItems());
-			$item->setUsergroupSelectUsers($columnDto->getUsergroupSelectUsers());
-			$item->setUsergroupSelectGroups($columnDto->getUsergroupSelectGroups());
-			$item->setUsergroupSelectTeams($columnDto->getUsergroupSelectTeams());
-			$item->setShowUserStatus($columnDto->getShowUserStatus());
-			$this->validateCustomSettings($columnDto->getCustomSettings());
-			$previousSettings = $item->getCustomSettingsArray();
-			$item->setCustomSettings($this->authorizeRelationTarget($columnDto->getCustomSettings(), $userId, $item->getCustomSettings()));
-			$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()), $previousSettings);
-
-			$this->updateMetadata($item, $userId);
 			try {
-				$updatedColumn = $item->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE ? $this->mapper->update($item) : $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId, $previousSettings): Column {
+				$updatedColumn = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($columnId, $columnDto, $userId): Column {
+					$item = $this->mapper->find($columnId);
+					if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
+						throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
+					}
+					if ($columnDto->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE || $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+						throw new BadRequestError('Calculated text columns are not enabled yet.');
+					}
+					$this->columnDtoValidator->validate($columnDto);
+					if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
+						|| ($columnDto->getSubtype() !== null && $columnDto->getSubtype() !== $item->getSubtype())) {
+						$this->assertTemplateSourceUnused($item);
+					}
+					$title = $this->normalizeTitle($columnDto->getTitle(), false);
+
+					if ($title !== null) {
+						$item->setTitle($title);
+					}
+					if ($columnDto->getTechnicalName() !== null) {
+						$item->setTechnicalName($columnDto->getTechnicalName());
+					}
+					if ($columnDto->getType() !== null) {
+						$item->setType($columnDto->getType());
+					}
+					if ($columnDto->getSubtype() !== null) {
+						$item->setSubtype($columnDto->getSubtype());
+					}
+					if ($columnDto->getNumberPrefix() !== null) {
+						$item->setNumberPrefix($columnDto->getNumberPrefix());
+					}
+					if ($columnDto->getNumberSuffix() !== null) {
+						$item->setNumberSuffix($columnDto->getNumberSuffix());
+					}
+					if ($columnDto->isMandatory() !== null) {
+						$item->setMandatory($columnDto->isMandatory());
+					}
+					$item->setDescription($columnDto->getDescription());
+					$item->setTextDefault($columnDto->getTextDefault());
+					$item->setTextAllowedPattern($columnDto->getTextAllowedPattern());
+					$item->setTextMaxLength($columnDto->getTextMaxLength());
+					$item->setTextUnique($columnDto->getTextUnique());
+					$item->setNumberDefault($columnDto->getNumberDefault());
+					$item->setNumberMin($columnDto->getNumberMin());
+					$item->setNumberMax($columnDto->getNumberMax());
+					$item->setNumberDecimals($columnDto->getNumberDecimals());
+					if ($columnDto->getSelectionOptions() !== null || $columnDto->getSelectionDefault() !== null) {
+						$selectionOptions = SelectionOptions::createFromInputJsonString(
+							$columnDto->getSelectionOptions(),
+							$columnDto->getSelectionDefault(),
+						);
+						$selectionOptions->assignServerManagedUuids($item->getSelectionOptionsCollection());
+						$item->setSelectionOptionsCollection($selectionOptions);
+					}
+					$item->setDatetimeDefault($columnDto->getDatetimeDefault());
+
+					if ($columnDto->getUsergroupDefault() !== null) {
+						$item->setUsergroupDefault($columnDto->getUsergroupDefault());
+					}
+					$item->setUsergroupMultipleItems($columnDto->getUsergroupMultipleItems());
+					$item->setUsergroupSelectUsers($columnDto->getUsergroupSelectUsers());
+					$item->setUsergroupSelectGroups($columnDto->getUsergroupSelectGroups());
+					$item->setUsergroupSelectTeams($columnDto->getUsergroupSelectTeams());
+					$item->setShowUserStatus($columnDto->getShowUserStatus());
+					$this->validateCustomSettings($columnDto->getCustomSettings());
+					$previousSettings = $item->getCustomSettingsArray();
+					$item->setCustomSettings($this->authorizeRelationTarget($columnDto->getCustomSettings(), $userId, $item->getCustomSettings()));
 					$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()), $previousSettings);
+
+					$this->updateMetadata($item, $userId);
 					$updatedColumn = $this->mapper->update($item);
 					if ($updatedColumn->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
 						$this->rowService->recalculateTemplateColumn($updatedColumn, (string)($userId ?? $this->userId));
