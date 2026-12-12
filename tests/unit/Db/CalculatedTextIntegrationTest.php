@@ -333,4 +333,38 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		return ['commit' => [false], 'rollback' => [true]];
 	}
 
+	public function testLateSourceDefaultAndDefaultChangesRecalculateExistingRows(): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$user = $this->createMock(UserHelper::class);
+		$permissions = $this->createMock(\OCA\Tables\Service\PermissionsService::class);
+		$permissions->method('canUpdateColumnsByTableId')->willReturn(true);
+		$permissions->method('canCreateColumns')->willReturn(true);
+		$rowService = $this->createMock(\OCA\Tables\Service\RowService::class);
+		$rowService->method('withTemplateWriteTransaction')->willReturnCallback(fn ($id, $operation) => $this->mapper->withTemplateWriteTransaction($id, $operation));
+		$rowService->method('recalculateTemplateColumn')->willReturnCallback(function ($column, $userId): void {
+			$this->mapper->recalculateTemplateColumn($column, $this->columns->findAllByTable($this->tableId), $userId);
+		});
+		$service = new \OCA\Tables\Service\ColumnService(
+			$permissions, $logger, 'user1', $this->columns, new \OCA\Tables\Db\TableMapper($this->connectionAdapter, $user),
+			$this->createMock(\OCA\Tables\Service\ViewService::class), $rowService,
+			$this->createMock(\OCA\Tables\Activity\ActivityManager::class),
+			$this->createMock(\OCA\Tables\Notification\NotificationHelper::class),
+			$this->createMock(\OCP\IL10N::class), $user,
+			$this->createMock(\OCA\Tables\Validation\ColumnDtoValidator::class),
+			$this->createMock(\OCA\Tables\Service\Support\AuditLogServiceInterface::class),
+		);
+		$this->backfill();
+		$source = $service->create('user1', $this->tableId, null, new \OCA\Tables\Dto\Column(title: 'Company', type: 'text', subtype: 'line', textDefault: 'Nord'));
+		$service->update($this->targetId, 'user1', new \OCA\Tables\Dto\Column(customSettings: '{"template":"{Name} - {Company}"}'));
+		$this->assertSame(['Anna - Nord', 'Berta - Nord'], $this->results());
+		$service->update($source->getId(), 'user1', new \OCA\Tables\Dto\Column(textDefault: 'Sued'));
+		$this->assertSame(['Anna - Sued', 'Berta - Sued'], $this->results());
+		$service->update($source->getId(), 'user1', new \OCA\Tables\Dto\Column(textDefault: ''));
+		$this->assertSame(['Anna - ', 'Berta - '], $this->results());
+		$rows = $this->mapper->findAll([$source->getId()], $this->tableId, userId: 'user1');
+		foreach ($rows as $row) {
+			$this->assertArrayNotHasKey($source->getId(), array_column($row->getData(), 'value', 'columnId'));
+		}
+	}
+
 }
