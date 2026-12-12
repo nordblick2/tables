@@ -790,6 +790,7 @@ class RowService extends SuperService {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
+			$this->assertTemplateView($view);
 			if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
 				$e = new \Exception('Update row is not allowed.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -861,9 +862,11 @@ class RowService extends SuperService {
 			throw new PermissionError('delete all rows for table id = ' . $tableId . ' is not allowed.');
 		}
 
-		$columns = $this->columnMapper->findAllByTable($tableId);
-
-		$this->row2Mapper->deleteAllForTable($tableId, $columns);
+		$this->withTemplateWriteTransaction($tableId, function () use ($tableId): void {
+			$columns = $this->columnMapper->findAllByTable($tableId);
+			$this->row2Mapper->deleteAllForTable($tableId, $columns);
+		});
+		$this->tmpRows = [];
 	}
 
 	/**
