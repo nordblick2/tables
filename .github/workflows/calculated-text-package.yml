@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d16d731fa56c4a56ec3f78aca6afadee0e1fca4c
+          ref: df164627c3cc3f2839d869df87855570c7bb5df6
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -30,7 +30,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: true
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = d16d731fa56c4a56ec3f78aca6afadee0e1fca4c
+          test "$(git rev-parse HEAD)" = df164627c3cc3f2839d869df87855570c7bb5df6
           composer install --no-dev --no-interaction --prefer-dist
           npm ci
           npm run build
@@ -50,11 +50,11 @@ jobs:
           # Nextcloud Tables – berechnete Textspalten
           
           Unsignierte Testversion, Basis 3.0.0-dev.3.
-          Quellcode: d16d731fa56c4a56ec3f78aca6afadee0e1fca4c.
-          Cypress erfolgreich auf stable34, stable35 und master, inklusive Default-Regressionstest.
+          Quellcode: df164627c3cc3f2839d869df87855570c7bb5df6.
+          Cypress erfolgreich auf stable34, stable35 und master, inklusive Default-Änderung und -Entfernung ohne Reload, expliziter Zellwerte, Tabellen- und Ansichtswechsel sowie Löschschutz.
           PHP-Kern- und Datenbanktests (SQLite, MariaDB, PostgreSQL) sowie Frontend-Build erfolgreich.
-          CI: https://github.com/nordblick2/tables/actions/runs/49010448188
-          CI: https://github.com/nordblick2/tables/actions/runs/49010448108
+          CI: https://github.com/nordblick2/tables/actions/runs/49016619724
+          CI: https://github.com/nordblick2/tables/actions/runs/49016619797
           
           ## Installation auf Nextcloud 35
           Nur auf einer Testinstanz. Datenbank, Konfiguration und App-Verzeichnis
@@ -94,7 +94,7 @@ jobs:
           cat SHA256SUMS
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: tables-calculated-text-d16d731
+          name: tables-calculated-text-df16462
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 30
