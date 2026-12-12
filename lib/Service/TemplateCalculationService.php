@@ -49,13 +49,21 @@ class TemplateCalculationService {
 			if ($column->getId() === $targetId) {
 				continue;
 			}
-			$type = $column->getType();
-			if (!in_array($type, ['text', 'number', 'datetime'], true) || $column->getSubtype() === 'template') {
+			if (!$this->isSupportedSource($column)) {
 				continue;
 			}
 			$titles[$column->getId()] = $column->getTitle();
 		}
 		return $this->bind($template, $titles);
+	}
+
+	/** Only scalar source types are accepted; links and rich text are excluded. */
+	public function isSupportedSource(\OCA\Tables\Db\Column $column): bool {
+		return match ($column->getType()) {
+			'text' => in_array($column->getSubtype(), ['', null, 'line', 'long'], true),
+			'number', 'datetime' => true,
+			default => false,
+		};
 	}
 
 	/**
@@ -147,8 +155,7 @@ class TemplateCalculationService {
 		$eligible = [];
 		foreach ($columns as $column) {
 			if ($column->getId() !== $targetId
-				&& in_array($column->getType(), ['text', 'number', 'datetime'], true)
-				&& $column->getSubtype() !== 'template') {
+				&& $this->isSupportedSource($column)) {
 				$eligible[] = $column->getId();
 			}
 		}
