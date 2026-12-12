@@ -911,6 +911,33 @@ class Row2Mapper {
 		return $row;
 	}
 
+
+	/**
+	 * Refresh one calculated column in bounded batches. Only derived cells
+	 * are written; ordinary source cells and row sleeve metadata are untouched.
+	 * The caller must authorize the schema change and serialize competing writes.
+	 */
+	public function recalculateTemplateColumn(Column $column, array $tableColumns, string $userId): void {
+		$settings = $column->getCustomSettingsArray();
+		$calculator = new \OCA\Tables\Service\TemplateCalculationService();
+		$sourceIds = array_values(array_unique(array_values($settings['bindings'])));
+		$ids = array_values(array_unique(array_merge($sourceIds, [$column->getId()])));
+		$eligibleIds = array_map(static fn (Column $item): int => $item->getId(), $tableColumns);
+		if (!$calculator->canExpose($settings['template'], $settings['bindings'], $eligibleIds)) {
+			throw new \InvalidArgumentException('Invalid template references');
+		}
+		$this->setUserId($userId);
+		$offset = 0;
+		do {
+			$rows = $this->findAll($ids, $column->getTableId(), 200, $offset, userId: $userId);
+			foreach ($rows as $row) {
+				$value = $calculator->calculateFromCells($settings['template'], $settings['bindings'], $row->getData() ?? []);
+				$this->insertOrUpdateCell($row->getId(), $column->getId(), $value);
+			}
+			$offset += count($rows);
+		} while (count($rows) === 200);
+	}
+
 	/**
 	 * @throws Exception
 	 */
