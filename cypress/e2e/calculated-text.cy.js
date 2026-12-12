@@ -4,6 +4,35 @@
  */
 
 describe('Calculated text columns', () => {
+
+	for (const [language, label, templateLabel] of [
+		['de', 'Berechneter Text', 'Textvorlage'],
+		['de_DE', 'Berechneter Text', 'Textvorlage'],
+		['en', 'Calculated text', 'Text template'],
+	]) {
+		it('Localizes calculated column controls for ' + language, () => {
+			cy.createRandomUser().then(user => {
+				cy.ocsRequest({ userId: 'admin', password: 'admin' }, {
+					method: 'PUT',
+					url: Cypress.config('baseUrl').replace(/\\/index.php\\/?$/g, '') + '/ocs/v2.php/cloud/users/' + user.userId,
+					body: { key: 'language', value: language },
+				})
+				cy.login(user)
+			})
+			cy.visit('apps/tables')
+			cy.document().its('documentElement.lang').should('match', language === 'en' ? /^en(?:[-_]|$)/ : /^de(?:[-_]|$)/)
+			cy.get('[data-cy="navigationCreateTableIcon"]').click({ force: true })
+			cy.get('[data-cy="createTableModal"] input[type="text"]').clear().type('Localization test')
+			cy.get('.tile').contains(language === 'en' ? 'Custom table' : /Benutzerdefinierte Tabelle|Eigene Tabelle/).click({ force: true })
+			cy.get('[data-cy="createTableModal"]').contains('button', language === 'en' ? 'Create table' : 'Tabelle erstellen').click()
+			cy.contains('h1', 'Localization test').should('be.visible')
+			cy.contains('button', language === 'en' ? 'Create column' : 'Spalte erstellen').click()
+			cy.get('[data-cy="createColumnCalculatedTextSwitch"]').contains(label).should('be.visible').click()
+			cy.get('.template-form').should('contain.text', templateLabel)
+			cy.get('[data-cy="calculatedTextTemplate"]').should('be.visible')
+		})
+	}
+
 	it('Backfills existing rows and recalculates read-only results after row and template edits', () => {
 		cy.createRandomUser().then(user => cy.login(user))
 		cy.visit('apps/tables')
