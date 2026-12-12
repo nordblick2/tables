@@ -1,0 +1,39 @@
+<?php
+
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace OCA\Tables\Tests\Unit\Service;
+
+use InvalidArgumentException;
+use OCA\Tables\Service\TemplateCalculationService;
+use PHPUnit\Framework\TestCase;
+
+class TemplateCalculationServiceTest extends TestCase {
+	public function testCalculation(): void {
+		$service = new TemplateCalculationService();
+		$template = '{Vorname} {Name} - ({Abteilung})';
+		$bindings = $service->bind($template, [12 => 'Vorname', 13 => 'Name', 14 => 'Abteilung']);
+		$this->assertSame('Anna Müller - (IT)', $service->calculate($template, $bindings, [12 => 'Anna', 13 => 'Müller', 14 => 'IT']));
+		$this->assertSame('Anna Schmidt - (IT)', $service->calculate($template, $bindings, [12 => 'Anna', 13 => 'Schmidt', 14 => 'IT']));
+	}
+
+	public function testLiteralAndEmptyValues(): void {
+		$service = new TemplateCalculationService();
+		$this->assertSame('{Other}/0//false', $service->calculate('{A}/{B}/{C}/{D}', ['A' => 1, 'B' => 2, 'C' => 3, 'D' => 4], [1 => '{Other}', 2 => 0, 4 => false]));
+	}
+
+	public function testUnknownColumn(): void {
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->bind('{Unknown}', [1 => 'Name']);
+	}
+
+	public function testAmbiguousColumn(): void {
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->bind('{Name}', [1 => 'Name', 2 => 'Name']);
+	}
+}
