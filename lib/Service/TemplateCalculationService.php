@@ -188,4 +188,27 @@ class TemplateCalculationService {
 		}
 	}
 
+	/** Collect column references used by a view query, including hidden filters. */
+	public function viewQueryIds(\OCA\Tables\Db\View $view): array {
+		$ids = [];
+		foreach ($view->getFilterArray() ?? [] as $group) {
+			foreach ($group as $rule) {
+				if (isset($rule['columnId'])) {
+					$ids[] = (int)$rule['columnId'];
+				}
+			}
+		}
+		foreach ($view->getSortArray() ?? [] as $rule) {
+			if (isset($rule['columnId'])) {
+				$ids[] = (int)$rule['columnId'];
+			}
+		}
+		return array_values(array_unique($ids));
+	}
+
+	/** Validate the projection and query together before reading or saving a view. */
+	public function assertView(\OCA\Tables\Db\View $view, array $columns): void {
+		$this->assertProjection($columns, array_map('intval', $view->getColumnIds()), $this->viewQueryIds($view));
+	}
+
 }
