@@ -4,7 +4,7 @@
  */
 
 describe('Calculated text columns', () => {
-	it('Backfills existing rows and recalculates read-only results after edits', () => {
+	it('Backfills existing rows and recalculates read-only results after row and template edits', () => {
 		cy.createRandomUser().then(user => cy.login(user))
 		cy.visit('apps/tables')
 		cy.createTable('Calculated text test')
@@ -36,7 +36,21 @@ describe('Calculated text columns', () => {
 		cy.get('[data-cy="editRowModal"] input').should('have.length', 1)
 		cy.get('[data-cy="editRowSaveButton"]').click()
 		cy.contains('tbody td', 'Berta!').should('be.visible')
+		cy.get('[data-cy="createRowBtn"]').click()
+		cy.get('[data-cy="createRowModal"] input').should('have.length', 1).first().clear().type('Clara')
+		cy.get('[data-cy="createRowSaveButton"]').click()
+		cy.contains('tbody td', 'Clara!').should('be.visible')
+
+		cy.contains('table th .clickable', 'Display').click()
+		cy.get('[aria-label="Edit column"]').should('be.visible').click()
+		cy.get('[data-cy="calculatedTextTemplate"]').should('have.value', '{Source}!').clear().type('Hello {Source}', { parseSpecialCharSequences: false })
+		cy.contains('.modal-container button', 'Save').click()
+		cy.contains('tbody td', 'Hello Berta').should('be.visible')
+		cy.contains('tbody td', 'Hello Clara').should('be.visible')
+		cy.contains('tbody td', 'Berta!').should('not.exist')
+		cy.contains('tbody td', 'Clara!').should('not.exist')
 		cy.reload()
-		cy.contains('tbody td', 'Berta!').should('be.visible')
+		cy.contains('tbody td', 'Hello Berta').should('be.visible')
+		cy.contains('tbody td', 'Hello Clara').should('be.visible')
 	})
 })
