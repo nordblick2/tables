@@ -272,9 +272,11 @@ class RowService extends SuperService {
 		$row2 = new Row2();
 		$row2->setTableId($tableId);
 		$row2->setData($data);
-		$this->calculateTemplateColumns($row2);
 		try {
-			$insertedRow = $this->row2Mapper->insert($row2, $this->userId);
+			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($row2): Row2 {
+				$this->calculateTemplateColumns($row2);
+				return $this->row2Mapper->insert($row2, $this->userId);
+			});
 			$this->attachAliasPayload($insertedRow, $columns);
 
 			$this->eventDispatcher->dispatchTyped(new RowAddedEvent($insertedRow));
@@ -694,22 +696,26 @@ class RowService extends SuperService {
 			}
 		}
 
-		$previousData = $item->getData();
-		$data = RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
-
-		foreach ($data as $entry) {
-			// Check whether the column of which the value should change is part of the table / view
-			$column = $this->getColumnFromColumnsArray($entry['columnId'], $columns);
-			if ($column) {
-				$item->insertOrUpdateCell($entry);
-			} else {
-				$this->logger->warning('Column to update row not found, will continue and ignore this.');
+		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, $columns, $viewId): array {
+			unset($this->tmpRows[$id]);
+			$item = $this->getRowById($id);
+			$previousData = $item->getData();
+			$data = RowDataInput::fromArray($data);
+			$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
+	
+			foreach ($data as $entry) {
+				// Check whether the column of which the value should change is part of the table / view
+				$column = $this->getColumnFromColumnsArray($entry['columnId'], $columns);
+				if ($column) {
+					$item->insertOrUpdateCell($entry);
+				} else {
+					$this->logger->warning('Column to update row not found, will continue and ignore this.');
+				}
 			}
-		}
-
-		$this->calculateTemplateColumns($item);
-		$updatedRow = $this->row2Mapper->update($item, $this->userId);
+	
+			$this->calculateTemplateColumns($item);
+			return [$this->row2Mapper->update($item, $this->userId), $previousData];
+		});
 		$this->attachAliasPayload($updatedRow, $columns);
 
 		try {
