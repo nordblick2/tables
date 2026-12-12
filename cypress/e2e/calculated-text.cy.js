@@ -42,9 +42,12 @@ describe('Calculated text columns', () => {
 		cy.get('[data-cy="createRowSaveButton"]').click()
 		cy.contains('tbody td', 'Clara!').should('be.visible')
 
+		// Wait for row-save notifications to stop covering the column editor.
+		cy.get('.toastify.toast-success', { timeout: 20000 }).should('not.exist')
 		cy.contains('table th .clickable', 'Display').click()
 		cy.get('[aria-label="Edit column"]').should('be.visible').click()
-		cy.get('[data-cy="calculatedTextTemplate"]').should('have.value', '{Source}!').clear().type('Hello {Source}', { parseSpecialCharSequences: false })
+		cy.get('[data-cy="calculatedTextTemplate"]').should('have.value', '{Source}!').clear()
+		cy.get('[data-cy="calculatedTextTemplate"]').type('Hello {Source}', { parseSpecialCharSequences: false })
 		cy.contains('.modal-container button', 'Save').click()
 		cy.contains('tbody td', 'Hello Berta').should('be.visible')
 		cy.contains('tbody td', 'Hello Clara').should('be.visible')
