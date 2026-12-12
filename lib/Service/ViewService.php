@@ -466,16 +466,19 @@ class ViewService extends SuperService {
 			throw new PermissionError('PermissionError: can not delete view with id ' . $id);
 		}
 
-		// notify federated shares about view deletion
-		$this->federationService->notifyNodeDelete($view, 'view');
-
-		$this->shareService->deleteAllForView($view);
-
-		// delete node relations if view is in any context
-		$this->contextService->deleteNodeRel($id, Application::NODE_TYPE_VIEW);
-
 		try {
-			$deletedView = $this->mapper->delete($view);
+			$deletedView = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($id, $userId): View {
+				$view = $this->mapper->find($id);
+				if (!$this->permissionsService->canManageView($view, $userId)) {
+					throw new PermissionError('PermissionError: can not delete view with id ' . $id);
+				}
+				$this->shareService->deleteAllForView($view);
+				$this->contextService->deleteNodeRel($id, Application::NODE_TYPE_VIEW);
+				return $this->mapper->delete($view);
+			});
+			$view = $deletedView;
+			// Notify remote recipients only after the local transaction commits.
+			$this->federationService->notifyNodeDelete($view, 'view');
 
 			$event = new ViewDeletedEvent(view: $view);
 
@@ -510,13 +513,16 @@ class ViewService extends SuperService {
 			if (!$this->permissionsService->canManageView($view, $userId)) {
 				throw new PermissionError('PermissionError: can not delete view with id ' . $view->getId());
 			}
-			// delete all shares for that table
-			$this->shareService->deleteAllForView($view);
-
-			// delete node relations if view is in any context
-			$this->contextService->deleteNodeRel($view->getId(), Application::NODE_TYPE_VIEW);
-
-			$this->mapper->delete($view);
+			$view = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($view, $userId): View {
+				$view = $this->mapper->find($view->getId());
+				if (!$this->permissionsService->canManageView($view, $userId)) {
+					throw new PermissionError('PermissionError: can not delete view with id ' . $view->getId());
+				}
+				$this->shareService->deleteAllForView($view);
+				$this->contextService->deleteNodeRel($view->getId(), Application::NODE_TYPE_VIEW);
+				$this->mapper->delete($view);
+				return $view;
+			});
 
 			$event = new ViewDeletedEvent(view: $view);
 
