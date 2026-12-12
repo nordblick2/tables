@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: df164627c3cc3f2839d869df87855570c7bb5df6
+          ref: 404177fc179cf90265e707f3714fa9a0b77451bf
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -30,7 +30,7 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: true
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = df164627c3cc3f2839d869df87855570c7bb5df6
+          test "$(git rev-parse HEAD)" = 404177fc179cf90265e707f3714fa9a0b77451bf
           composer install --no-dev --no-interaction --prefer-dist
           npm ci
           npm run build
@@ -41,6 +41,7 @@ jobs:
           for entry in appinfo lib vendor js css img l10n templates COPYING LICENSES AUTHORS.md README.md CHANGELOG.md openapi.json; do
             cp -a "$entry" "$RUNNER_TEMP/package/tables/"
           done
+          bash "$GITHUB_WORKSPACE/scripts/test-package-fingerprints.sh" "$RUNNER_TEMP/package/tables"
           cd "$RUNNER_TEMP/package/tables"
           test -s vendor/autoload.php
           test -d lib/Vendor
@@ -49,12 +50,13 @@ jobs:
           cat > TESTVERSION-DE.md <<'DOC'
           # Nextcloud Tables – berechnete Textspalten
           
-          Unsignierte Testversion, Basis 3.0.0-dev.3.
-          Quellcode: df164627c3cc3f2839d869df87855570c7bb5df6.
+          Unsignierte Testversion, Basis 3.0.0-dev.4.
+          Quellcode: 404177fc179cf90265e707f3714fa9a0b77451bf.
           Cypress erfolgreich auf stable34, stable35 und master, inklusive Default-Änderung und -Entfernung ohne Reload, expliziter Zellwerte, Tabellen- und Ansichtswechsel sowie Löschschutz.
           PHP-Kern- und Datenbanktests (SQLite, MariaDB, PostgreSQL) sowie Frontend-Build erfolgreich.
-          CI: https://github.com/nordblick2/tables/actions/runs/49016619724
-          CI: https://github.com/nordblick2/tables/actions/runs/49016619797
+          CI: https://github.com/nordblick2/tables/actions/runs/49029977356
+          CI: https://github.com/nordblick2/tables/actions/runs/49029977248
+          Realer Update-Test im unveränderten Browserprofil erfolgreich: https://github.com/nordblick2/tables/actions/runs/49029977224
           
           ## Installation auf Nextcloud 35
           Nur auf einer Testinstanz. Datenbank, Konfiguration und App-Verzeichnis
@@ -64,7 +66,10 @@ jobs:
           außerhalb sämtlicher Nextcloud-App-Pfade sichern. Neues Verzeichnis
           tables in einen konfigurierten App-Pfad verschieben; Eigentümer und Rechte
           an die lokale Installation anpassen. Mit occ app:enable tables aktivieren,
-          bei Bedarf occ upgrade ausführen. occ als Webserver-Benutzer aufrufen.
+          danach occ upgrade ausführen und den PHP-Webserver neu starten.
+          occ als Webserver-Benutzer aufrufen. Installierte Version und HTTP-Status prüfen.
+          Details: INSTALLATION-DE.md. BUILD-ASSETS.sha256 prüft JS- und Sprachdateien.
+          Browsercache für den Update-Nachweis nicht löschen.
           Nicht über eine bestehende Installation entpacken.
           Bei Rückkehr zur vorherigen Version vollständigen konsistenten
           Sicherungsstand wiederherstellen, nicht nur den alten App-Code.
@@ -82,7 +87,37 @@ jobs:
           Sicherheitsaudit, keine Produktionsfreigabe. Nicht App-Store-signiert.
           Die Paketinstallation auf der lokalen Instanz ist separat zu prüfen.
           DOC
-          cp TESTVERSION-DE.md "$RUNNER_TEMP/dist/"
+          cat > INSTALLATION-DE.md <<'INSTALL'
+          # Testinstallation – 3.0.0-dev.4
+          Nur auf Testinstanzen. Datenbank, Konfiguration und App-Dateien gemeinsam sichern. Keine neuere App-Version herunterstufen.
+          Vor Austausch im entpackten Artefakt sha256sum -c SHA256SUMS ausführen.
+          Archiv außerhalb der App-Pfade entpacken; altes App-Verzeichnis vollständig sichern und ersetzen, nicht darüber entpacken.
+          Beispiel für Docker nextcloud-test; Pfade und Rechte an lokale Installation anpassen:
+          ```sh
+          docker exec -u www-data nextcloud-test php /var/www/html/occ app:disable tables
+          # App-Verzeichnis nach Sicherung vollständig ersetzen; Eigentümer/Rechte anpassen.
+          docker exec -u www-data nextcloud-test php /var/www/html/occ app:enable tables
+          docker exec -u www-data nextcloud-test php /var/www/html/occ upgrade
+          docker exec -u www-data nextcloud-test php /var/www/html/occ status
+          docker exec -u www-data nextcloud-test php /var/www/html/occ config:app:get tables installed_version
+          docker restart nextcloud-test
+          # HTTP-Bereitschaft abwarten.
+          docker exec nextcloud-test sh -c 'cd /var/www/html/custom_apps/tables && sha256sum -c BUILD-ASSETS.sha256'
+          ```
+          Version 3.0.0-dev.4; /status.php muss installed=true, maintenance=false, needsDbUpgrade=false melden.
+          Im bisherigen Browserprofil Tables öffnen; Default ändern und Neuberechnung ohne Reload prüfen. Deutsch (de), Deutsch formal (de_DE), Englisch prüfen.
+          Kein Browsercache-Löschen als Nachweis automatischer Invalidierung. Prüfsummen allein beweisen keine HTTP-Cache-Invalidierung.
+          Rollback nur durch vollständige konsistente Sicherung.
+          INSTALL
+          {
+            echo "source=404177fc179cf90265e707f3714fa9a0b77451bf"
+            echo "version=3.0.0-dev.4"
+            node --version
+            npm --version
+            php --version
+            sha256sum BUILD-ASSETS.sha256
+          } > BUILD-INFO.txt
+          cp TESTVERSION-DE.md INSTALLATION-DE.md BUILD-ASSETS.sha256 BUILD-INFO.txt "$RUNNER_TEMP/dist/"
           cd "$RUNNER_TEMP/package"
           tar -czf "$RUNNER_TEMP/dist/tables.tar.gz" tables
           cd "$RUNNER_TEMP/dist"
@@ -91,10 +126,16 @@ jobs:
           tar -tzf tables.tar.gz > /tmp/tables-package-list.txt
           grep -Fx tables/appinfo/info.xml /tmp/tables-package-list.txt
           grep -Fx tables/vendor/autoload.php /tmp/tables-package-list.txt
+          mkdir -p "$RUNNER_TEMP/verify-package"
+          tar -xzf tables.tar.gz -C "$RUNNER_TEMP/verify-package"
+          cmp BUILD-ASSETS.sha256 "$RUNNER_TEMP/verify-package/tables/BUILD-ASSETS.sha256"
+          bash "$GITHUB_WORKSPACE/scripts/test-package-fingerprints.sh" "$RUNNER_TEMP/verify-package/tables" verify
+          test "$(php -r 'echo simplexml_load_file($argv[1])->version;' "$RUNNER_TEMP/verify-package/tables/appinfo/info.xml")" = 3.0.0-dev.4
+          cmp INSTALLATION-DE.md "$RUNNER_TEMP/verify-package/tables/INSTALLATION-DE.md"
           cat SHA256SUMS
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: tables-calculated-text-df16462
+          name: tables-calculated-text-404177f
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
           retention-days: 30
