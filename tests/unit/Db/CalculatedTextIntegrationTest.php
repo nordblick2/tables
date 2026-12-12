@@ -107,4 +107,37 @@ class CalculatedTextIntegrationTest extends DatabaseTestCase {
 		$this->expectException(PermissionError::class);
 		(new TemplateCalculationService())->assertProjection($this->columns->findAllByTable($this->tableId), [$this->sourceId], [$this->targetId]);
 	}
+	public function testSchemaCacheRefreshesAfterExternalUpdate(): void {
+		$this->assertSame('Name', $this->columns->find($this->sourceId)->getTitle());
+		$other = new ColumnMapper($this->connectionAdapter, $this->createMock(LoggerInterface::class));
+		$source = $other->find($this->sourceId);
+		$source->setTitle('Renamed');
+		$other->update($source);
+		$this->mapper->withTemplateWriteTransaction($this->tableId, function (): void {
+			$this->assertSame('Renamed', $this->columns->find($this->sourceId)->getTitle());
+			$this->backfill();
+		});
+		$this->assertSame(['Anna!', 'Berta!'], $this->results());
+	}
+
+	public function testRolledBackSchemaDoesNotRemainCached(): void {
+		$this->columns->find($this->targetId);
+		try {
+			$this->mapper->withTemplateWriteTransaction($this->tableId, function (): void {
+				$column = $this->columns->find($this->targetId);
+				$column->setCustomSettings(json_encode(['template' => 'Changed {Name}', 'bindings' => ['Name' => $this->sourceId]], JSON_THROW_ON_ERROR));
+				$this->columns->update($column);
+				$this->backfill();
+				throw new \RuntimeException('rollback schema');
+			});
+			$this->fail('Expected rollback');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('rollback schema', $e->getMessage());
+		}
+		$this->assertSame('{Name}!', $this->columns->find($this->targetId)->getCustomSettingsArray()['template']);
+		$this->assertSame([null, null], $this->results());
+		$this->mapper->withTemplateWriteTransaction($this->tableId, fn () => $this->backfill());
+		$this->assertSame(['Anna!', 'Berta!'], $this->results());
+	}
+
 }
