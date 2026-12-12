@@ -926,12 +926,15 @@ class Row2Mapper {
 				->set('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT))
 				->where($qb->expr()->eq('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT)));
 			$qb->executeStatement();
+			$this->columnMapper->clearSchemaCache();
 			$result = $operation();
 			$this->db->commit();
 			return $result;
 		} catch (Throwable $e) {
 			$this->db->rollBack();
 			throw $e;
+		} finally {
+			$this->columnMapper->clearSchemaCache();
 		}
 	}
 
