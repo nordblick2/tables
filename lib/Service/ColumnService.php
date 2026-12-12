@@ -403,6 +403,8 @@ class ColumnService extends SuperService {
 					if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
 						throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
 					}
+					$calculator = new TemplateCalculationService();
+					$previousDefault = $calculator->sourceDefault($item);
 					// Initially support creation and template editing, not conversion of existing columns.
 					$wasTemplate = $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE;
 					$willBeTemplate = ($columnDto->getSubtype() ?? $item->getSubtype()) === Column::SUBTYPE_TEXT_TEMPLATE;
@@ -473,6 +475,12 @@ class ColumnService extends SuperService {
 					$updatedColumn = $this->mapper->update($item);
 					if ($updatedColumn->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
 						$this->rowService->recalculateTemplateColumn($updatedColumn, (string)($userId ?? $this->userId));
+					} elseif ($previousDefault !== $calculator->sourceDefault($updatedColumn)) {
+						foreach ($this->mapper->findAllByTable($updatedColumn->getTableId()) as $candidate) {
+							if ($candidate->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE && in_array($updatedColumn->getId(), $candidate->getCustomSettingsArray()['bindings'] ?? [], true)) {
+								$this->rowService->recalculateTemplateColumn($candidate, (string)($userId ?? $this->userId));
+							}
+						}
 					}
 					return $updatedColumn;
 				});
