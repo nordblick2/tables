@@ -383,6 +383,10 @@ class ColumnService extends SuperService {
 				throw new BadRequestError('Calculated text columns are not enabled yet.');
 			}
 			$this->columnDtoValidator->validate($columnDto);
+			if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
+				|| ($columnDto->getSubtype() !== null && $columnDto->getSubtype() !== $item->getSubtype())) {
+				$this->assertTemplateSourceUnused($item);
+			}
 			$title = $this->normalizeTitle($columnDto->getTitle(), false);
 
 			if ($title !== null) {
@@ -467,6 +471,20 @@ class ColumnService extends SuperService {
 		}
 	}
 
+
+
+	/** Reject removal or incompatible type changes of a referenced source. */
+	private function assertTemplateSourceUnused(Column $source): void {
+		foreach ($this->mapper->findAllByTable($source->getTableId()) as $candidate) {
+			if ($candidate->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE) {
+				continue;
+			}
+			$bindings = $candidate->getCustomSettingsArray()['bindings'] ?? [];
+			if (in_array($source->getId(), $bindings, true)) {
+				throw new BadRequestError('Column is referenced by calculated column "' . $candidate->getTitle() . '".');
+			}
+		}
+	}
 
 	/** Compile only template subtype settings; never persist supplied binding IDs. */
 	private function compileTemplateColumn(Column $column, array $columns, array $previous = []): void {
@@ -704,6 +722,7 @@ class ColumnService extends SuperService {
 		}
 
 		if (!$skipRowCleanup) {
+			$this->assertTemplateSourceUnused($item);
 			try {
 				$this->rowService->deleteColumnDataFromRows($item);
 			} catch (InternalError $e) {
