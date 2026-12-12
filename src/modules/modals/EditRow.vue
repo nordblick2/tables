@@ -35,7 +35,7 @@
 			</div>
 
 			<div v-if="activeTabId === 'edit' && localRow" class="row">
-				<div v-for="column in nonMetaColumns" :key="column.id">
+				<div v-for="column in nonMetaColumns" :key="column.id" :data-cy="column.title">
 					<ColumnFormComponent
 						v-model:value="localRow[column.id]"
 						:column="column" />
