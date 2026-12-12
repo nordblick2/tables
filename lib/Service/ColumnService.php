@@ -301,6 +301,7 @@ class ColumnService extends SuperService {
 		$item->setTitle($newTitle);
 		$item->setTableId($table->getId());
 		$item->setCustomSettings($this->authorizeRelationTarget($item->getCustomSettings(), $userId));
+		$this->compileTemplateColumn($item, $columns);
 		$this->updateMetadata($item, $userId, true);
 
 		try {
@@ -433,7 +434,9 @@ class ColumnService extends SuperService {
 			$item->setUsergroupSelectTeams($columnDto->getUsergroupSelectTeams());
 			$item->setShowUserStatus($columnDto->getShowUserStatus());
 			$this->validateCustomSettings($columnDto->getCustomSettings());
+			$previousSettings = $item->getCustomSettingsArray();
 			$item->setCustomSettings($this->authorizeRelationTarget($columnDto->getCustomSettings(), $userId, $item->getCustomSettings()));
+			$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()), $previousSettings);
 
 			$this->updateMetadata($item, $userId);
 			try {
@@ -461,6 +464,28 @@ class ColumnService extends SuperService {
 		} catch (Exception $e) {
 			$this->logger->error($e->getMessage());
 			throw new InternalError($e->getMessage());
+		}
+	}
+
+
+	/** Compile only template subtype settings; never persist supplied binding IDs. */
+	private function compileTemplateColumn(Column $column, array $columns, array $previous = []): void {
+		if ($column->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE) {
+			return;
+		}
+		if ($column->getType() !== Column::TYPE_TEXT || $column->getMandatory() || $column->getTextUnique()) {
+			throw new BadRequestError('Calculated columns must be optional, non-unique text columns.');
+		}
+		try {
+			$settings = (new TemplateCalculationService())->compileSettings(
+				$column->getCustomSettingsArray(),
+				$columns,
+				$column->getId(),
+				$previous,
+			);
+			$column->setCustomSettings(json_encode($settings, JSON_THROW_ON_ERROR));
+		} catch (\InvalidArgumentException $e) {
+			throw new BadRequestError($e->getMessage(), 0, $e);
 		}
 	}
 
