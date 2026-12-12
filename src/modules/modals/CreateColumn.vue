@@ -43,6 +43,9 @@
 							<NcCheckboxRadioSwitch v-if="textAppAvailable" v-model="column.subtype" value="rich" name="textTypeSelection" type="radio">
 								{{ t('tables', 'Rich text') }}
 							</NcCheckboxRadioSwitch>
+							<NcCheckboxRadioSwitch v-model="column.subtype" value="template" name="textTypeSelection" type="radio">
+								{{ t('tables', 'Calculated text') }}
+							</NcCheckboxRadioSwitch>
 						</div>
 					</div>
 
@@ -337,6 +340,8 @@ export default {
 				this.titleMissingError = false
 				showInfo(t('tables', 'You need to select a type for the new column.'))
 				this.typeMissingError = true
+			} else if (this.column.subtype === 'template' && !this.column.customSettings?.template?.trim()) {
+				showInfo(t('tables', 'Please enter a text template.'))
 			} else if (this.column.type === ColumnTypes.Relation && !this.column.customSettings?.relationType) {
 				showInfo(t('tables', 'Please select a relation type.'))
 			} else if (this.column.type === ColumnTypes.Relation && !this.column.customSettings?.targetId) {
