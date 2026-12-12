@@ -29,3 +29,20 @@ jobs:
         run: find lib tests/unit -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Standalone template smoke test
         run: php tests/template-smoke.php
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+          PUPPETEER_SKIP_DOWNLOAD: true
+        run: npm ci
+      - name: Build Vue application
+        run: npm run build
