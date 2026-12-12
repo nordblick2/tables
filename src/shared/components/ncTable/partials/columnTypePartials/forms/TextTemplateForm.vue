@@ -57,11 +57,16 @@ export default {
 			return '{' + t('tables', 'Column name') + '}'
 		},
 		sourceColumns() {
-			return this.columns.filter(column => column.id !== this.column.id
-				&& ['text', 'number', 'datetime'].includes(column.type.split('-')[0])
-				&& column.subtype !== 'template'
-				&& column.type !== 'text-template'
-				&& !/[{}]/.test(column.title))
+			return this.columns.filter(column => {
+				const [type, combinedSubtype] = column.type.split('-')
+				const subtype = combinedSubtype ?? column.subtype ?? ''
+				return Number.isInteger(Number(column.id))
+					&& Number(column.id) > 0
+					&& Number(column.id) !== Number(this.column.id)
+					&& (['number', 'datetime'].includes(type)
+						|| (type === 'text' && ['', 'line', 'long'].includes(subtype)))
+					&& !/[{}]/.test(column.title)
+			})
 		},
 	},
 	methods: {
