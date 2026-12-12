@@ -133,4 +133,32 @@ class TemplateCalculationService {
 		}
 	}
 
+	/**
+	 * Compile user input on the server. Never trust client-supplied bindings.
+	 * Preserve stable references when the template text has not changed.
+	 *
+	 * @param \OCA\Tables\Db\Column[] $columns
+	 */
+	public function compileSettings(array $settings, array $columns, ?int $targetId = null, array $previous = []): array {
+		$template = $settings['template'] ?? null;
+		if (!is_string($template) || trim($template) === '' || strlen($template) > 8192) {
+			throw new InvalidArgumentException('Template must contain between 1 and 8192 bytes');
+		}
+		$eligible = [];
+		foreach ($columns as $column) {
+			if ($column->getId() !== $targetId
+				&& in_array($column->getType(), ['text', 'number', 'datetime'], true)
+				&& $column->getSubtype() !== 'template') {
+				$eligible[] = $column->getId();
+			}
+		}
+		if (($previous['template'] ?? null) === $template && is_array($previous['bindings'] ?? null)
+			&& $this->canExpose($template, $previous['bindings'], $eligible)) {
+			$settings['bindings'] = $previous['bindings'];
+		} else {
+			$settings['bindings'] = $this->bindColumns($template, $columns, $targetId);
+		}
+		return $settings;
+	}
+
 }
