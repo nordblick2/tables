@@ -32,8 +32,9 @@ describe('Calculated text columns', () => {
 
 		cy.contains('tbody tr', 'Anna!').find('[data-cy="rowActionMenu"] button').first().click()
 		cy.contains('.v-popper__popper button, [role="menuitem"]', 'Edit row').should('be.visible').click()
-		cy.get('[data-cy="editRowModal"] input').first().clear().type('Berta')
-		cy.get('[data-cy="editRowModal"] input[type="text"]').should('have.length', 1)
+		// TextLineForm uses a native input without an explicit type attribute.
+		cy.get('[data-cy="editRowModal"] input').should('have.length', 1).and('have.value', 'Anna')
+		cy.get('[data-cy="editRowModal"] input').clear().type('Berta')
 		cy.get('[data-cy="editRowSaveButton"]').click()
 		cy.contains('tbody td', 'Berta!').should('be.visible')
 		cy.get('[data-cy="createRowBtn"]').click()
