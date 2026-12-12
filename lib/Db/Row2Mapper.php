@@ -944,14 +944,10 @@ class Row2Mapper {
 	 * The caller must authorize the schema change and serialize competing writes.
 	 */
 	public function recalculateTemplateColumn(Column $column, array $tableColumns, string $userId): void {
-		$settings = $column->getCustomSettingsArray();
 		$calculator = new \OCA\Tables\Service\TemplateCalculationService();
+		$settings = $calculator->validatedSettings($column, $tableColumns);
 		$sourceIds = array_values(array_unique(array_values($settings['bindings'])));
 		$ids = array_values(array_unique(array_merge($sourceIds, [$column->getId()])));
-		$eligibleIds = array_map(static fn (Column $item): int => $item->getId(), $tableColumns);
-		if (!$calculator->canExpose($settings['template'], $settings['bindings'], $eligibleIds)) {
-			throw new \InvalidArgumentException('Invalid template references');
-		}
 		$this->setUserId($userId);
 		$offset = 0;
 		do {
