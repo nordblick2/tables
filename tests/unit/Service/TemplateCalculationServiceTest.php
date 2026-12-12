@@ -83,7 +83,13 @@ class TemplateCalculationServiceTest extends TestCase {
 		$row->addCell(14, 'Old result');
 		$row->markAsLoaded();
 
-		(new TemplateCalculationService())->calculateRow($row, [$column]);
+		(new TemplateCalculationService())->calculateRow($row, array_merge([$column], array_map(static function ($id) {
+			$source = new \OCA\Tables\Db\Column();
+			$source->setId($id);
+			$source->setType('text');
+			$source->setSubtype('line');
+			return $source;
+		}, array_values($column->getCustomSettingsArray()['bindings']))));
 
 		$this->assertSame([['columnId' => 14, 'value' => 'Anna Müller']], $row->getChangedCells());
 	}
@@ -100,11 +106,45 @@ class TemplateCalculationServiceTest extends TestCase {
 		$column->setSubtype('template');
 		$column->setCustomSettings(json_encode(['template' => '{Code}', 'bindings' => ['Code' => 12]], JSON_THROW_ON_ERROR));
 		$row->insertOrUpdateCell(['columnId' => 12, 'value' => $after]);
-		(new TemplateCalculationService())->calculateRow($row, [$column]);
+		(new TemplateCalculationService())->calculateRow($row, array_merge([$column], array_map(static function ($id) {
+			$source = new \OCA\Tables\Db\Column();
+			$source->setId($id);
+			$source->setType('text');
+			$source->setSubtype('line');
+			return $source;
+		}, array_values($column->getCustomSettingsArray()['bindings']))));
 		$this->assertSame([$after, $after], array_column($row->getChangedCells(), 'value'));
 	}
 
 	public static function numericTextProvider(): array {
 		return [['01', '1'], ['00123', '123'], ['1.00', '1.0'], ['0', '00']];
+	}
+	/** @dataProvider invalidBindingProvider */
+	public function testStoredBindingsRejectInvalidSources(array $bindings, int $sourceTable, string $subtype): void {
+		$source = new \OCA\Tables\Db\Column();
+		$source->setId(12);
+		$source->setTableId($sourceTable);
+		$source->setType('text');
+		$source->setSubtype($subtype);
+		$target = new \OCA\Tables\Db\Column();
+		$target->setId(14);
+		$target->setTableId(1);
+		$target->setType('text');
+		$target->setSubtype('template');
+		$target->setCustomSettings(json_encode(['template' => '{Code}', 'bindings' => $bindings], JSON_THROW_ON_ERROR));
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->validatedSettings($target, [$source, $target]);
+	}
+
+	public static function invalidBindingProvider(): array {
+		return [
+			'missing' => [['Code' => 99], 1, 'line'],
+			'foreign table' => [['Code' => 12], 2, 'line'],
+			'self' => [['Code' => 14], 1, 'line'],
+			'computed' => [['Code' => 12], 1, 'template'],
+			'rich text' => [['Code' => 12], 1, 'rich'],
+			'extra' => [['Code' => 12, 'Unused' => 12], 1, 'line'],
+			'string ID' => [['Code' => '12'], 1, 'line'],
+		];
 	}
 }
