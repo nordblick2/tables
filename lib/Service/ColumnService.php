@@ -739,28 +739,37 @@ class ColumnService extends SuperService {
 			throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
 		}
 
-		if (!$skipRowCleanup) {
-			$this->assertTemplateSourceUnused($item);
-			try {
-				$this->rowService->deleteColumnDataFromRows($item);
-			} catch (InternalError $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		[$item, $table] = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $skipRowCleanup, $userId): array {
+			$item = $this->mapper->find($id);
+			if (!$this->permissionsService->canDeleteColumnsByTableId($item->getTableId(), $userId)) {
+				throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
 			}
-			try {
-				$table = $this->tableMapper->find($item->getTableId());
-			} catch (DoesNotExistException|MultipleObjectsReturnedException|\OCP\DB\Exception $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			$table = null;
+			if (!$skipRowCleanup) {
+				$this->assertTemplateSourceUnused($item);
+				try {
+					$this->rowService->deleteColumnDataFromRows($item);
+				} catch (InternalError $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
+				try {
+					$table = $this->tableMapper->find($item->getTableId());
+				} catch (DoesNotExistException|MultipleObjectsReturnedException|\OCP\DB\Exception $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
 			}
-		}
 
-		try {
-			$this->mapper->delete($item);
-		} catch (\OCP\DB\Exception $e) {
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		}
+			try {
+				$this->mapper->delete($item);
+			} catch (\OCP\DB\Exception $e) {
+				$this->logger->error($e->getMessage(), ['exception' => $e]);
+				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			}
+
+			return [$item, $table];
+		});
 
 		$this->activityManager->triggerEvent(
 			objectType: ActivityManager::TABLES_OBJECT_COLUMN,
