@@ -912,6 +912,36 @@ class Row2Mapper {
 	}
 
 
+
+	/**
+	 * Execute a table write in a database transaction. A no-op UPDATE on
+	 * the parent table row acquires the database write lock, including on
+	 * SQLite where SELECT FOR UPDATE is not available.
+	 *
+	 * Callers must acquire this lock before reading source values or schema.
+	 * All competing writers must participate in this protocol.
+	 *
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
+	public function withTemplateWriteTransaction(int $tableId, callable $operation): mixed {
+		$this->db->beginTransaction();
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('tables_tables')
+				->set('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			$result = $operation();
+			$this->db->commit();
+			return $result;
+		} catch (Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		}
+	}
+
 	/**
 	 * Refresh one calculated column in bounded batches. Only derived cells
 	 * are written; ordinary source cells and row sleeve metadata are untouched.
