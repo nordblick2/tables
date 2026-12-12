@@ -409,7 +409,7 @@ class ColumnService extends SuperService {
 					$wasTemplate = $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE;
 					$willBeTemplate = ($columnDto->getSubtype() ?? $item->getSubtype()) === Column::SUBTYPE_TEXT_TEMPLATE;
 					if ($wasTemplate !== $willBeTemplate || ($wasTemplate && $columnDto->getType() !== null && $columnDto->getType() !== Column::TYPE_TEXT)) {
-						throw new BadRequestError('Conversion to or from calculated text columns is not supported.');
+						throw new BadRequestError($this->l->t('Conversion to or from calculated text columns is not supported.'));
 					}
 					$this->columnDtoValidator->validate($columnDto);
 					if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
@@ -520,7 +520,7 @@ class ColumnService extends SuperService {
 			}
 			$bindings = $candidate->getCustomSettingsArray()['bindings'] ?? [];
 			if (in_array($source->getId(), $bindings, true)) {
-				throw new BadRequestError('Column is referenced by calculated column "' . $candidate->getTitle() . '".');
+				throw new BadRequestError($this->l->t('Column is referenced by calculated column "%s".', [$candidate->getTitle()]));
 			}
 		}
 	}
@@ -531,7 +531,7 @@ class ColumnService extends SuperService {
 			return;
 		}
 		if ($column->getType() !== Column::TYPE_TEXT || $column->getMandatory() || $column->getTextUnique()) {
-			throw new BadRequestError('Calculated columns must be optional, non-unique text columns.');
+			throw new BadRequestError($this->l->t('Calculated columns must be optional, non-unique text columns.'));
 		}
 		try {
 			$settings = (new TemplateCalculationService())->compileSettings(
@@ -940,7 +940,7 @@ class ColumnService extends SuperService {
 	 */
 	public function importColumn(Table $table, array $column): int {
 		if (($column['subtype'] ?? null) === Column::SUBTYPE_TEXT_TEMPLATE) {
-			throw new BadRequestError('Import of calculated text columns is not supported yet.');
+			throw new BadRequestError($this->l->t('Import of calculated text columns is not supported yet.'));
 		}
 		$item = new Column();
 		if (isset($column['uuid'])) {
