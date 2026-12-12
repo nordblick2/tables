@@ -88,4 +88,49 @@ class TemplateCalculationService {
 		}
 		return $result;
 	}
+	/**
+	 * Whether a projection can expose a calculated column without exposing
+	 * data from a source column outside the projection. Invalid bindings
+	 * fail closed. This check is also needed for filters and sorting.
+	 *
+	 * @param int[] $visibleColumnIds
+	 */
+	public function canExpose(string $template, array $bindings, array $visibleColumnIds): bool {
+		$matches = [];
+		if (preg_match_all('/\{([^{}]+)\}/u', $template, $matches) === false
+			|| strpbrk(preg_replace('/\{[^{}]+\}/u', '', $template) ?? $template, '{}') !== false) {
+			return false;
+		}
+		foreach ($matches[1] as $name) {
+			if (!isset($bindings[$name]) || !is_int($bindings[$name]) || !in_array($bindings[$name], $visibleColumnIds, true)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Update a complete row in memory before persistence. Binding IDs are
+	 * taken only from server-validated column settings.
+	 *
+	 * @param \OCA\Tables\Db\Column[] $columns
+	 */
+	public function calculateRow(\OCA\Tables\Db\Row2 $row, array $columns): void {
+		foreach ($columns as $column) {
+			if ($column->getType() !== 'text' || $column->getSubtype() !== 'template') {
+				continue;
+			}
+			$settings = $column->getCustomSettingsArray();
+			$template = $settings['template'] ?? null;
+			$bindings = $settings['bindings'] ?? null;
+			if (!is_string($template) || !is_array($bindings)) {
+				throw new InvalidArgumentException('Invalid calculated column settings');
+			}
+			$row->insertOrUpdateCell([
+				'columnId' => $column->getId(),
+				'value' => $this->calculateFromCells($template, $bindings, $row->getData() ?? []),
+			]);
+		}
+	}
+
 }
