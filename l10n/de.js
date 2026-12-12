@@ -1233,6 +1233,13 @@ OC.L10N.register(
     "Could not remove table." : "Tabelle konnte nicht entfernt werden.",
     "Share not found" : "Freigabe nicht gefunden",
     "This share does not exist or is no longer available" : "Diese Freigabe existiert nicht oder ist nicht mehr verfügbar",
-    "Back to %s" : "Zurück zu %s"
+    "Back to %s" : "Zurück zu %s",
+    "Calculated text" : "Berechneter Text",
+    "Text template" : "Textvorlage",
+    "Use column names in curly brackets to insert values from the same row." : "Verwende Spaltennamen in geschweiften Klammern, um Werte derselben Zeile einzufügen.",
+    "Available columns" : "Verfügbare Spalten",
+    "Calculated values are read-only and updated automatically." : "Berechnete Werte sind schreibgeschützt und werden automatisch aktualisiert.",
+    "Column name" : "Spaltenname",
+    "Please enter a text template." : "Bitte gib eine Textvorlage ein."
 },
 "nplurals=2; plural=(n != 1);");
