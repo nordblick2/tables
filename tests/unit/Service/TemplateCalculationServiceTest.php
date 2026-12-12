@@ -36,4 +36,23 @@ class TemplateCalculationServiceTest extends TestCase {
 		$this->expectException(InvalidArgumentException::class);
 		(new TemplateCalculationService())->bind('{Name}', [1 => 'Name', 2 => 'Name']);
 	}
+	public function testSparseCellsAndRepeatedReferences(): void {
+		$service = new TemplateCalculationService();
+		$this->assertSame('Anna /  / Anna', $service->calculateFromCells(
+			'{First} / {Last} / {First}',
+			['First' => 12, 'Last' => 13],
+			[['columnId' => 12, 'value' => 'Anna']],
+		));
+	}
+
+	public function testMalformedTemplate(): void {
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->bind('{First', [12 => 'First']);
+	}
+
+	public function testStructuredValueRejected(): void {
+		$this->expectException(InvalidArgumentException::class);
+		(new TemplateCalculationService())->calculate('{First}', ['First' => 12], [12 => ['Anna']]);
+	}
+
 }
