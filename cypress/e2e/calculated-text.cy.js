@@ -37,7 +37,8 @@ describe('Calculated text columns', () => {
 		cy.get('[data-cy="editRowSaveButton"]').click()
 		cy.contains('tbody td', 'Berta!').should('be.visible')
 		cy.get('[data-cy="createRowBtn"]').click()
-		cy.get('[data-cy="createRowModal"] input').should('have.length', 1).first().clear().type('Clara')
+		cy.get('[data-cy="createRowModal"] [data-cy="Display"]').should('not.exist')
+		cy.get('[data-cy="createRowModal"] [data-cy="Source"] input').should('have.length', 1).clear().type('Clara')
 		cy.get('[data-cy="createRowSaveButton"]').click()
 		cy.contains('tbody td', 'Clara!').should('be.visible')
 
