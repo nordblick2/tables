@@ -59,6 +59,9 @@ class TemplateCalculationService {
 
 	/** Only scalar source types are accepted; links and rich text are excluded. */
 	public function isSupportedSource(\OCA\Tables\Db\Column $column): bool {
+		if ($column->getId() === null || $column->getId() <= 0) {
+			return false;
+		}
 		return match ($column->getType()) {
 			'text' => in_array($column->getSubtype(), ['', null, 'line', 'long'], true),
 			'number', 'datetime' => true,
@@ -109,12 +112,36 @@ class TemplateCalculationService {
 			|| strpbrk(preg_replace('/\{[^{}]+\}/u', '', $template) ?? $template, '{}') !== false) {
 			return false;
 		}
+		if (count($bindings) !== count(array_unique($matches[1]))) {
+			return false;
+		}
 		foreach ($matches[1] as $name) {
 			if (!isset($bindings[$name]) || !is_int($bindings[$name]) || !in_array($bindings[$name], $visibleColumnIds, true)) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/** Validate persisted bindings against actual same-table scalar columns. */
+	public function validatedSettings(\OCA\Tables\Db\Column $target, array $columns): array {
+		$settings = $target->getCustomSettingsArray();
+		$eligible = [];
+		foreach ($columns as $source) {
+			if ($source->getId() !== $target->getId()
+				&& $source->getTableId() === $target->getTableId()
+				&& $this->isSupportedSource($source)) {
+				$eligible[] = $source->getId();
+			}
+		}
+		if (!is_string($settings['template'] ?? null)
+			|| trim($settings['template']) === ''
+			|| strlen($settings['template']) > 8192
+			|| !is_array($settings['bindings'] ?? null)
+			|| !$this->canExpose($settings['template'], $settings['bindings'], $eligible)) {
+			throw new InvalidArgumentException('Invalid calculated column settings');
+		}
+		return $settings;
 	}
 
 	/**
@@ -128,12 +155,9 @@ class TemplateCalculationService {
 			if ($column->getType() !== 'text' || $column->getSubtype() !== 'template') {
 				continue;
 			}
-			$settings = $column->getCustomSettingsArray();
-			$template = $settings['template'] ?? null;
-			$bindings = $settings['bindings'] ?? null;
-			if (!is_string($template) || !is_array($bindings)) {
-				throw new InvalidArgumentException('Invalid calculated column settings');
-			}
+			$settings = $this->validatedSettings($column, $columns);
+			$template = $settings['template'];
+			$bindings = $settings['bindings'];
 			$row->insertOrUpdateCell([
 				'columnId' => $column->getId(),
 				'value' => $this->calculateFromCells($template, $bindings, $row->getData() ?? []),
@@ -159,8 +183,10 @@ class TemplateCalculationService {
 				$eligible[] = $column->getId();
 			}
 		}
-		if (($previous['template'] ?? null) === $template && is_array($previous['bindings'] ?? null)
-			&& $this->canExpose($template, $previous['bindings'], $eligible)) {
+		if (($previous['template'] ?? null) === $template) {
+			if (!is_array($previous['bindings'] ?? null) || !$this->canExpose($template, $previous['bindings'], $eligible)) {
+				throw new InvalidArgumentException('Stored template bindings are invalid; change the template explicitly.');
+			}
 			$settings['bindings'] = $previous['bindings'];
 		} else {
 			$settings['bindings'] = $this->bindColumns($template, $columns, $targetId);
@@ -185,7 +211,11 @@ class TemplateCalculationService {
 			if (!in_array($id, $visibleIds, true) && !in_array($id, $queryIds, true)) {
 				continue;
 			}
-			$settings = $column->getCustomSettingsArray();
+			try {
+				$settings = $this->validatedSettings($column, $columns);
+			} catch (InvalidArgumentException $e) {
+				throw new \OCA\Tables\Errors\PermissionError('Invalid calculated column dependencies.');
+			}
 			if (!in_array($id, $visibleIds, true)
 				|| !is_string($settings['template'] ?? null)
 				|| !is_array($settings['bindings'] ?? null)
