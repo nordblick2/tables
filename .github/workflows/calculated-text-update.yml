@@ -14,8 +14,6 @@ jobs:
       UPDATE_TEST_URL: http://127.0.0.1:8089/index.php
       UPDATE_TEST_USER: admin
       UPDATE_TEST_PASSWORD: update-test-only
-      UPDATE_TEST_OLD_APP: ${{ runner.temp }}/old-package/tables
-      UPDATE_TEST_NEW_APP: ${{ runner.temp }}/new-package/tables
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -65,6 +63,9 @@ jobs:
           docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ config:system:set default_language --value=de_DE
           docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ user:setting "$UPDATE_TEST_USER" core lang de_DE
       - name: Verify upgrade in unchanged browser profile
+        env:
+          UPDATE_TEST_OLD_APP: ${{ runner.temp }}/old-package/tables
+          UPDATE_TEST_NEW_APP: ${{ runner.temp }}/new-package/tables
         run: node scripts/test-installed-update.mjs
       - name: Container diagnostics
         if: failure()
