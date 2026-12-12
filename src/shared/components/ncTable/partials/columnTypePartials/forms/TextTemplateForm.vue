@@ -58,8 +58,9 @@ export default {
 		},
 		sourceColumns() {
 			return this.columns.filter(column => column.id !== this.column.id
-				&& ['text', 'number', 'datetime'].includes(column.type)
+				&& ['text', 'number', 'datetime'].includes(column.type.split('-')[0])
 				&& column.subtype !== 'template'
+				&& column.type !== 'text-template'
 				&& !/[{}]/.test(column.title))
 		},
 	},
