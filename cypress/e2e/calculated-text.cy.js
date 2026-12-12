@@ -57,5 +57,27 @@ describe('Calculated text columns', () => {
 		cy.reload()
 		cy.contains('tbody td', 'Hello Berta').should('be.visible')
 		cy.contains('tbody td', 'Hello Clara').should('be.visible')
+
+		// Add a source after rows and the calculated column already exist.
+		cy.createTextLineColumn('Company', 'Nord', '', false)
+		cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
+		cy.contains('table th .clickable', 'Display').click()
+		cy.get('[aria-label="Edit column"]').should('be.visible').click()
+		cy.get('[data-cy="calculatedTextTemplate"]').clear().type('{Source} - {Company}', { parseSpecialCharSequences: false })
+		cy.contains('.modal-container button', 'Save').click()
+		cy.contains('tbody td', 'Berta - Nord').should('be.visible')
+		cy.contains('tbody td', 'Clara - Nord').should('be.visible')
+
+		// Changing only the default must refresh all sparse rows immediately.
+		cy.get('.toast-success, [class*="toast_success"]', { timeout: 20000 }).should('not.exist')
+		cy.contains('table th .clickable', 'Company').click()
+		cy.get('[aria-label="Edit column"]').should('be.visible').click()
+		cy.get('[data-cy="TextLineForm"] input').first().should('have.value', 'Nord').clear().type('Sued')
+		cy.contains('.modal-container button', 'Save').click()
+		cy.contains('tbody td', 'Berta - Sued').should('be.visible')
+		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
+		cy.reload()
+		cy.contains('tbody td', 'Berta - Sued').should('be.visible')
+		cy.contains('tbody td', 'Clara - Sued').should('be.visible')
 	})
 })
