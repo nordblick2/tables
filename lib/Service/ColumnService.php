@@ -739,7 +739,7 @@ class ColumnService extends SuperService {
 			throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
 		}
 
-		[$item, $table] = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $skipRowCleanup, $userId): array {
+		[$item, $viewUpdates] = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $skipRowCleanup, $userId): array {
 			$item = $this->mapper->find($id);
 			if (!$this->permissionsService->canDeleteColumnsByTableId($item->getTableId(), $userId)) {
 				throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
@@ -768,7 +768,8 @@ class ColumnService extends SuperService {
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
-			return [$item, $table];
+			$viewUpdates = $skipRowCleanup ? [] : $this->viewService->removeColumnFromViewsInTransaction($id, $table);
+			return [$item, $viewUpdates];
 		});
 
 		$this->activityManager->triggerEvent(
@@ -785,7 +786,7 @@ class ColumnService extends SuperService {
 		);
 
 		if (!$skipRowCleanup) {
-			$this->viewService->deleteColumnDataFromViews($id, $table);
+			$this->viewService->notifyColumnRemovalFromViews($viewUpdates);
 			$this->auditLogService->log(Operation::ColumnDeleted, 'Column with ID: %s of table with ID: %s was deleted', [
 				'columnId' => $id,
 				'tableId' => $item->getTableId(),
