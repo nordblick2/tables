@@ -905,8 +905,6 @@ class Row2Mapper {
 		return $row;
 	}
 
-
-
 	/**
 	 * Execute a table write in a database transaction. A no-op UPDATE on
 	 * the parent table row acquires the database write lock, including on
