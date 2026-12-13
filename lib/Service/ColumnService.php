@@ -510,8 +510,6 @@ class ColumnService extends SuperService {
 		}
 	}
 
-
-
 	/** Reject removal or incompatible type changes of a referenced source. */
 	private function assertTemplateSourceUnused(Column $source): void {
 		foreach ($this->mapper->findAllByTable($source->getTableId()) as $candidate) {
