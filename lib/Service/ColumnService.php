@@ -699,7 +699,7 @@ class ColumnService extends SuperService {
 		try {
 			return (string)new Title($title);
 		} catch (\InvalidArgumentException $e) {
-			throw new BadRequestError($e instanceof \OCA\Tables\Errors\TemplateCalculationError ? $e->localize($this->l) : $e->getMessage(), 0, $e);
+			throw new BadRequestError($e->getMessage(), 0, $e);
 		}
 	}
 
