@@ -273,9 +273,7 @@ class ViewService extends SuperService {
 				throw new PermissionError('PermissionError: can not update view with id ' . $id);
 			}
 
-			[$view, $changes, $changedDataScope] = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($id, $data, $userId): array {
-				return $this->persistViewUpdate($id, $data, $userId);
-			});
+			[$view, $changes, $changedDataScope] = $this->rowService->withTemplateWriteTransaction($view->getTableId(), fn(): array => $this->persistViewUpdate($id, $data, $userId));
 
 			// notify federated shares about view metadata update
 			$this->federationService->notifyNodeUpdate($view, 'view');
