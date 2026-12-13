@@ -14,6 +14,7 @@ on:
       - main
       - master
       - stable*
+      - ci/submission-calculated-text-columns
 
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
@@ -176,7 +177,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest-low
+    runs-on: ubuntu-latest
     needs: cypress
 
     if: always()

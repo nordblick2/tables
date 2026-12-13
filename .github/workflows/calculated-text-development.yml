@@ -3,6 +3,8 @@
 name: Calculated text development checks
 
 on:
+  push:
+    branches: [ci/submission-calculated-text-columns]
   pull_request:
     branches:
       - main
