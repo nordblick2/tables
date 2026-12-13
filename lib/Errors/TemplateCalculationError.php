@@ -13,7 +13,10 @@ use InvalidArgumentException;
 use OCP\IL10N;
 
 class TemplateCalculationError extends InvalidArgumentException {
-	public function __construct(public readonly string $reason, public readonly string $reference = '') {
+	public function __construct(
+		public readonly string $reason,
+		public readonly string $reference = '',
+	) {
 		parent::__construct($reason);
 	}
 
