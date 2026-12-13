@@ -12,7 +12,9 @@ namespace OCA\Tables\Errors;
 use OCP\IL10N;
 
 class TemplatePermissionError extends PermissionError {
-	public function __construct(public readonly string $reason) {
+	public function __construct(
+		public readonly string $reason,
+	) {
 		parent::__construct($reason);
 	}
 
