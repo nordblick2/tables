@@ -808,7 +808,11 @@ class Row2Mapper {
 		}
 
 		try {
-			(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+			try {
+				(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+			} catch (\OCA\Tables\Errors\TemplatePermissionError $e) {
+				throw new \OCA\Tables\Errors\PermissionError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+			}
 			$filter = $view->getFilterArray();
 			if ($filter === []) {
 				return $userIds;
