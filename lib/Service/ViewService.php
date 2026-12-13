@@ -307,7 +307,10 @@ class ViewService extends SuperService {
 		}
 	}
 
-	/** Caller owns the table transaction; no notifications are sent here. */
+	/**
+	 * Caller owns the table transaction; no notifications are sent here.
+	 * @return array{View, ChangeSet, array}
+	 */
 	private function persistViewUpdate(int $id, ViewUpdateInput $data, string $userId): array {
 		$view = $this->mapper->find($id);
 		if (!$this->permissionsService->canManageView($view, $userId)) {
