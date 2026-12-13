@@ -253,7 +253,7 @@ class TemplateCalculationService {
 			}
 			try {
 				$settings = $this->validatedSettings($column, $columns);
-			} catch (InvalidArgumentException $e) {
+			} catch (InvalidArgumentException) {
 				throw new \OCA\Tables\Errors\PermissionError('Invalid calculated column dependencies.');
 			}
 			if (!in_array($id, $visibleIds, true)
@@ -285,7 +285,7 @@ class TemplateCalculationService {
 
 	/** Validate the projection and query together before reading or saving a view. */
 	public function assertView(\OCA\Tables\Db\View $view, array $columns): void {
-		$this->assertProjection($columns, array_map('intval', $view->getColumnIds()), $this->viewQueryIds($view));
+		$this->assertProjection($columns, array_map(intval(...), $view->getColumnIds()), $this->viewQueryIds($view));
 	}
 
 }
