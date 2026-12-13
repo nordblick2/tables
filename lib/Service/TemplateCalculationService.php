@@ -255,13 +255,13 @@ class TemplateCalculationService {
 			try {
 				$settings = $this->validatedSettings($column, $columns);
 			} catch (InvalidArgumentException) {
-				throw new \OCA\Tables\Errors\PermissionError('Invalid calculated column dependencies.');
+				throw new \OCA\Tables\Errors\TemplatePermissionError('invalid_dependencies');
 			}
 			if (!in_array($id, $visibleIds, true)
 				|| !is_string($settings['template'] ?? null)
 				|| !is_array($settings['bindings'] ?? null)
 				|| !$this->canExpose($settings['template'], $settings['bindings'], $visibleIds)) {
-				throw new \OCA\Tables\Errors\PermissionError('Calculated column requires all source columns to be visible.');
+				throw new \OCA\Tables\Errors\TemplatePermissionError('hidden_sources');
 			}
 		}
 	}
