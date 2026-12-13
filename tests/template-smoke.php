@@ -26,7 +26,7 @@ foreach (['{Unknown}', '{Name', '{{Name}}'] as $invalid) {
 	try {
 		$service->bind($invalid, [13 => 'Name']);
 		$checks['reject ' . $invalid] = false;
-	} catch (InvalidArgumentException $e) {
+	} catch (InvalidArgumentException) {
 		$checks['reject ' . $invalid] = true;
 	}
 }
