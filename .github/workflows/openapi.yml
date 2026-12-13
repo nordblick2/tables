@@ -9,7 +9,10 @@
 
 name: OpenAPI
 
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [upstream/calculated-text-columns]
 
 permissions:
   contents: read
@@ -79,7 +82,9 @@ jobs:
         uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
 
       - name: Regenerate OpenAPI
-        run: composer run openapi
+        run: |
+          composer run openapi
+          npm run typescript:generate
 
       - name: Check openapi*.json and typescript changes
         run: |
