@@ -316,7 +316,6 @@ class RowService extends SuperService {
 		}
 	}
 
-
 	/** Recalculate from the complete table row, not just the edited view. */
 	private function calculateTemplateColumns(Row2 $row): void {
 		$columns = $this->columnMapper->findAllByTable($row->getTableId());
