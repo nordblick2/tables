@@ -319,7 +319,11 @@ class RowService extends SuperService {
 	/** Recalculate from the complete table row, not just the edited view. */
 	private function calculateTemplateColumns(Row2 $row): void {
 		$columns = $this->columnMapper->findAllByTable($row->getTableId());
-		(new TemplateCalculationService())->calculateRow($row, $columns);
+		try {
+			(new TemplateCalculationService())->calculateRow($row, $columns);
+		} catch (\OCA\Tables\Errors\TemplateCalculationError $e) {
+			throw new InternalError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+		}
 	}
 
 	/**
@@ -988,7 +992,11 @@ class RowService extends SuperService {
 
 	/** Validate dependencies before exposing a view or running its query. */
 	public function assertTemplateView(View $view): void {
-		(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+		try {
+			(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+		} catch (\OCA\Tables\Errors\TemplatePermissionError $e) {
+			throw new PermissionError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+		}
 	}
 
 	/**
@@ -1004,7 +1012,11 @@ class RowService extends SuperService {
 
 	/** Internal schema operation; caller owns authorization and transaction. */
 	public function recalculateTemplateColumn(Column $column, string $userId): void {
-		$this->row2Mapper->recalculateTemplateColumn($column, $this->columnMapper->findAllByTable($column->getTableId()), $userId);
+		try {
+			$this->row2Mapper->recalculateTemplateColumn($column, $this->columnMapper->findAllByTable($column->getTableId()), $userId);
+		} catch (\OCA\Tables\Errors\TemplateCalculationError $e) {
+			throw new InternalError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+		}
 		$this->tmpRows = [];
 	}
 
