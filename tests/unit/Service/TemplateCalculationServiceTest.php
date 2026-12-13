@@ -14,6 +14,22 @@ use OCA\Tables\Service\TemplateCalculationService;
 use PHPUnit\Framework\TestCase;
 
 class TemplateCalculationServiceTest extends TestCase {
+	public function testUnknownReferenceHasStableReasonAndLocalizedMessage(): void {
+		try {
+			(new TemplateCalculationService())->bind('{Missing}', [1 => 'Name']);
+			$this->fail('Expected an invalid reference error');
+		} catch (\OCA\Tables\Errors\TemplateCalculationError $e) {
+			$this->assertSame('unknown_column', $e->reason);
+			$this->assertSame('Missing', $e->reference);
+			$l = $this->createMock(\OCP\IL10N::class);
+			$l->expects($this->once())->method('t')
+				->with('Unknown or ambiguous column: %s', ['Missing'])
+				->willReturn('Unbekannte oder mehrdeutige Spalte: Missing');
+			$this->assertSame('Unbekannte oder mehrdeutige Spalte: Missing', $e->localize($l));
+			$this->assertSame('unknown_column', $e->getMessage());
+		}
+	}
+
 	public function testCalculation(): void {
 		$service = new TemplateCalculationService();
 		$template = '{Vorname} {Name} - ({Abteilung})';
