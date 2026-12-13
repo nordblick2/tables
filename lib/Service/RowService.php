@@ -729,7 +729,7 @@ class RowService extends SuperService {
 			$previousData = $item->getData();
 			$data = RowDataInput::fromArray($data);
 			$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
-	
+
 			foreach ($data as $entry) {
 				// Check whether the column of which the value should change is part of the table / view
 				$column = $this->getColumnFromColumnsArray($entry['columnId'], $columns);
@@ -739,7 +739,7 @@ class RowService extends SuperService {
 					$this->logger->warning('Column to update row not found, will continue and ignore this.');
 				}
 			}
-	
+
 			$this->calculateTemplateColumns($item);
 			return [$this->row2Mapper->update($item, $this->userId), $previousData];
 		});
@@ -991,7 +991,13 @@ class RowService extends SuperService {
 		(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
 	}
 
-	/** Internal coordination primitive for authorized schema and row operations. */
+	/**
+	 * Internal coordination primitive for authorized schema and row operations.
+	 *
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
 	public function withTemplateWriteTransaction(int $tableId, callable $operation): mixed {
 		return $this->row2Mapper->withTemplateWriteTransaction($tableId, $operation);
 	}
