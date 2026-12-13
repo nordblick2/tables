@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../lib/Errors/TemplateCalculationError.php';
 require_once __DIR__ . '/../lib/Service/TemplateCalculationService.php';
 
 use OCA\Tables\Service\TemplateCalculationService;
