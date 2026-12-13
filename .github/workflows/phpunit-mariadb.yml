@@ -8,10 +8,7 @@
 
 name: PHPUnit MariaDB
 
-on:
-  pull_request:
-  push:
-    branches: [upstream/calculated-text-columns]
+on: pull_request
 
 permissions:
   contents: read
@@ -22,7 +19,7 @@ concurrency:
 
 jobs:
   changes-and-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-low
     permissions:
       contents: read
       pull-requests: read
@@ -198,7 +195,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-low
     needs: [changes-and-matrix, phpunit-mariadb]
 
     if: always()

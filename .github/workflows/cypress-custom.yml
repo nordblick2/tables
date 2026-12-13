@@ -14,7 +14,6 @@ on:
       - main
       - master
       - stable*
-      - upstream/calculated-text-columns
 
 concurrency:
   group: ${{ github.head_ref || github.run_id }}
@@ -32,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         databases: [ 'mysql' ]
-        server-versions: ['stable34', 'stable35', 'master']
+        server-versions: [ 'stable34', 'stable35', 'master' ]
         include:
           - php-versions: 8.3
 
@@ -101,6 +100,7 @@ jobs:
         working-directory: apps/${{ env.APP_NAME }}
         run: |
           npm ci
+          node tests/fixtures/calculated-text-l10n.mjs
           TESTING=true npm run build --if-present
           composer i --no-dev
 
@@ -176,7 +176,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-low
     needs: cypress
 
     if: always()

@@ -9,7 +9,6 @@ on:
       - main
       - master
       - stable*
-      - upstream/calculated-text-columns
 
 concurrency:
   group: playwright-${{ github.head_ref || github.run_id }}
@@ -81,7 +80,7 @@ jobs:
   summary:
     permissions:
       contents: none
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-low
     needs: [playwright, installed-update]
 
     if: always()
@@ -121,6 +120,7 @@ jobs:
           set -euxo pipefail
           composer install --no-dev --no-interaction --prefer-dist
           npm ci
+          node tests/fixtures/calculated-text-l10n.mjs
           npm run build
           for variant in old new; do
             source="$GITHUB_WORKSPACE"
