@@ -313,7 +313,7 @@ class ColumnService extends SuperService {
 						$entity->setTechnicalName($this->buildDefaultTechnicalName($entity->getId()));
 						$entity = $this->mapper->update($entity);
 					}
-					$targetViews = array_unique(array_map('intval', array_merge($viewId ? [$viewId] : [], $selectedViewIds)));
+					$targetViews = array_unique(array_map(intval(...), array_merge($viewId ? [$viewId] : [], $selectedViewIds)));
 					foreach ($targetViews as $targetViewId) {
 						$viewUpdates[] = $this->viewService->addCalculatedColumnToViewInTransaction($targetViewId, $entity, $userId);
 					}
