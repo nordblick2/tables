@@ -85,10 +85,12 @@ export default {
 .template-form {
 	width: 100%;
 }
+
 .template-form textarea {
 	display: block;
 	width: 100%;
 }
+
 .template-form__columns {
 	display: flex;
 	flex-wrap: wrap;
