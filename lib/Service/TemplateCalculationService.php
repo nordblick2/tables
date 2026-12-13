@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Service;
 
 use InvalidArgumentException;
+use OCA\Tables\Errors\TemplateCalculationError;
 
 /** Pure placeholder substitution; callers supply permission-checked column values. */
 class TemplateCalculationService {
@@ -19,7 +20,7 @@ class TemplateCalculationService {
 	public function bind(string $template, array $columns): array {
 		preg_match_all('/\{([^{}]+)\}/u', $template, $matches);
 		if (preg_last_error() !== PREG_NO_ERROR || strpbrk(preg_replace('/\{[^{}]+\}/u', '', $template) ?? $template, '{}') !== false) {
-			throw new InvalidArgumentException('Malformed template');
+			throw new TemplateCalculationError('malformed_template');
 		}
 		$bindings = [];
 		foreach ($matches[1] as $name) {
@@ -30,7 +31,7 @@ class TemplateCalculationService {
 				}
 			}
 			if (count($ids) !== 1 || !is_int($ids[0])) {
-				throw new InvalidArgumentException('Unknown or ambiguous column: ' . $name);
+				throw new TemplateCalculationError('unknown_column', $name);
 			}
 			$bindings[$name] = $ids[0];
 		}
@@ -103,7 +104,7 @@ class TemplateCalculationService {
 	/** Values must be scalar or null; structured values require explicit formatting upstream. */
 	public function calculate(string $template, array $bindings, array $values): string {
 		if (preg_match_all('/\{([^{}]+)\}/u', $template, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
-			throw new InvalidArgumentException('Invalid UTF-8 template');
+			throw new TemplateCalculationError('invalid_utf8');
 		}
 		$length = strlen($template);
 		foreach ($matches as $match) {
@@ -113,21 +114,21 @@ class TemplateCalculationService {
 		foreach ($matches as $match) {
 			$name = $match[1][0];
 			if (!array_key_exists($name, $bindings)) {
-				throw new InvalidArgumentException('Unbound placeholder: ' . $name);
+				throw new TemplateCalculationError('unbound_placeholder', $name);
 			}
 			$value = $values[$bindings[$name]] ?? null;
 			if ($value !== null && !is_scalar($value)) {
-				throw new InvalidArgumentException('Unsupported structured value');
+				throw new TemplateCalculationError('structured_value');
 			}
 			$value = is_bool($value) ? ($value ? 'true' : 'false') : (string)$value;
 			if (strlen($value) > self::MAX_RESULT_BYTES - $length) {
-				throw new InvalidArgumentException('Calculated text exceeds maximum result length');
+				throw new TemplateCalculationError('result_length');
 			}
 			$length += strlen($value);
 			$replacements[] = $value;
 		}
 		if ($length > self::MAX_RESULT_BYTES) {
-			throw new InvalidArgumentException('Calculated text exceeds maximum result length');
+			throw new TemplateCalculationError('result_length');
 		}
 		$result = '';
 		$offset = 0;
@@ -179,7 +180,7 @@ class TemplateCalculationService {
 			|| strlen($settings['template']) > 8192
 			|| !is_array($settings['bindings'] ?? null)
 			|| !$this->canExpose($settings['template'], $settings['bindings'], $eligible)) {
-			throw new InvalidArgumentException('Invalid calculated column settings');
+			throw new TemplateCalculationError('invalid_settings');
 		}
 		return $settings;
 	}
@@ -214,7 +215,7 @@ class TemplateCalculationService {
 	public function compileSettings(array $settings, array $columns, ?int $targetId = null, array $previous = []): array {
 		$template = $settings['template'] ?? null;
 		if (!is_string($template) || trim($template) === '' || strlen($template) > 8192) {
-			throw new InvalidArgumentException('Template must contain between 1 and 8192 bytes');
+			throw new TemplateCalculationError('template_length');
 		}
 		$eligible = [];
 		foreach ($columns as $column) {
@@ -225,7 +226,7 @@ class TemplateCalculationService {
 		}
 		if (($previous['template'] ?? null) === $template) {
 			if (!is_array($previous['bindings'] ?? null) || !$this->canExpose($template, $previous['bindings'], $eligible)) {
-				throw new InvalidArgumentException('Stored template bindings are invalid; change the template explicitly.');
+				throw new TemplateCalculationError('invalid_bindings');
 			}
 			$settings['bindings'] = $previous['bindings'];
 		} else {
